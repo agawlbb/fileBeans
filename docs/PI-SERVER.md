@@ -801,3 +801,47 @@ proof of its cause. Do not claim unrestricted permanence acceptance: remote
 response degradation remains a decision/diagnostic item. All test containers,
 `.build/ha-performance-readtest.py`, `.build/ha-http-probe.py` and original
 `/tmp/filebeans-ha-readtest.py` are removed; no test artifacts retained.
+
+
+## Shared-network control test — November 28, 2026
+
+At the owner's request, compared the VM with HA while FileBeans on Pi served an
+ordinary existing file to the VPS. The VM did not receive the bulk download.
+Synchronized windows:20s idle,60s transfer,20s recovery, starting18:35:20UTC.
+The bounded read discarded353,550,336 bytes in59.997s, with768MiB/12MiB/s ceilings
+and a60-second cancellation. Pi protected folders were locked; no unlock was
+requested and no protected/storage configuration, media or automation was changed.
+A failed file-selection attempt was canceled before restarting synchronized tests.
+
+VPS probes independently read VM HTTP over Tailscale, HA's `/auth/providers`
+over Tailscale, and the VPS public registry handshake. VM probes read its own
+loopback HTTP endpoint and HA's LAN `/auth/providers`. All returned HTTP200;
+there were zero failures. VPS test container128MiB/no-swap/0.5CPU/32PIDs;
+VM probe96MiB/no-swap/0.25CPU/16PIDs. Pi TLS certificate verified against its
+existing fingerprint, with derived SPKI pin applied to every credentialed request.
+
+| Path | Idle p95 ms | Transfer p95 ms | Recovery p95 ms | Samples idle/load/recovery |
+| --- | ---: | ---: | ---: | --- |
+| VPS to VM over Tailscale |72.74|539.19|112.63|20/60/20|
+| VPS to HA over Tailscale |77.50|701.01|78.07|20/59/20|
+| VPS self-control HTTPS |12.29|12.86|11.36|20/60/20|
+| VM loopback HTTP |4.30|5.08|5.32|20/60/20|
+| VM to HA over LAN |27.64|892.07|24.39|20/60/20|
+
+Median remote VM response53.97→395.17→56.84ms; remote HA55.51→419.51→59.95ms.
+VM-local median3.13→3.26→3.86ms. HA-local median14.78→23.40→13.20ms, with
+load max1173.98ms. Thus both remote machines slowed during Pi traffic while
+VM-local and VPS-local controls stayed fast. This supports a shared-network-path
+contribution and contradicts an HA-only processing explanation. Local HA tail
+latency also worsened, so do not claim the whole effect is WAN-only or rule out
+Pi-side scheduling. WiFi airtime/queueing, home uplink queueing and the Tailscale
+path were not individually isolated; no router/pressure counters were sampled.
+
+Concurrent authenticated connector reads had no failures: median613/1646/618ms,
+p95 2083/2324/1242ms (9/29/16 samples); transport variability and small idle sample
+remain limitations. Sampled FileBeans30,359,552 bytes/4.24%CPU; Tailscale46,690,304
+bytes/12.58%CPU. HA stayed healthy, zero active repairs, recorder run unchanged.
+Owner's permanent acceptance remains in place; this adds causal evidence without
+changing limits or deployments. Remote `.ha-network-control.php` was trap-cleaned;
+both disposable test containers and VM `.build/ha-network-control.php`/
+`.build/ha-network-local.py` were removed. No credentials/media/reports retained.
