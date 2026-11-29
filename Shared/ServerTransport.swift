@@ -64,9 +64,9 @@ actor ServerRoute {
         cache.removeAll()
     }
     private func pathChanged() async {
-        reset()
         // The initial monitor report establishes the path; it is not a handoff.
         guard observedPath else { observedPath = true; return }
+        reset()
         await ForegroundReadSession.shared.networkChanged()
         await MainActor.run {
             NotificationCenter.default.post(name: .fileBeansNetworkChanged, object: nil)
