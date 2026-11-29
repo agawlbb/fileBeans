@@ -1,40 +1,33 @@
 ## Foreground WebSocket browsing — November 29, 2026
 
-- Folder access refreshes sources and vaults concurrently, then lists children
-  without the duplicate vault refresh. Capabilities, protection controls and
-  transfer jobs no longer block listing display; the repeated capabilities
-  request is removed. Load generations reject late navigation results.
-- App metadata reads share foreground WebSocket sessions per server endpoint,
-  credential and local certificate fingerprint. Backgrounding and removal close
-  sessions; network failures reconnect after 30 seconds with HTTP fallback.
-  Unsupported upgrades and rejected credentials defer WebSocket attempts until
-  the next activation or credential change. Media, mutations and File Provider
-  remain HTTP; oversized socket responses also fall back to HTTP.
-- Race-enabled `TestReadSession`, `TestFilesystem` and `TestAuthAndOAuth` pass.
-  New integration coverage exercises handshake authentication/origin rejection,
-  multiplexed IDs, HTTP metadata parity, plus-sign paths, missing/unsafe paths,
-  blocked mutation/media routes, reconnection, bounded output, idle vault-gate
-  availability and fresh locked-vault denial on the same connection.
-- `go vet ./internal/service`, Swift syntax and project/source isolation checks pass. Added Apple unit tests
-  cover out-of-order matching, cancellation with a late response followed by a
-  successful new read, disconnect propagation, explicit browser opt-in with
-  File Provider exclusion, and inactive-session behavior.
-  These tests have not run under the Apple SDK; app compilation, unit execution
-  and device timing await an explicitly requested app build/validation.
-- The broader `go test ./...` attempt is not green in this test environment:
-  archive fixtures reported unavailable mounts/disk reserve, dataset video
-  fixtures lacked `/usr/bin/ffmpeg`, and the installed rclone emitted a legacy
-  non-JSON critical error. The protection package passed. These limits must not
-  be represented as a passing full suite. No production services were contacted.
-- Removed the resource-limited test container and exact VM
-  `.build/websocket-check` filesystem, 3 GiB backing file, temporary Go/Python
-  toolchains and caches. Both paths and the container were verified absent;
-  the VM had 113 GiB free disk and 3385 MiB available memory afterward. No task
-  artifact is retained.
-- No deployment or app build was requested or performed. Server delivery must
-  verify WebSocket upgrades through public/local proxies and the Pi tunnel;
-  device acceptance must compare folder latency, rapid navigation, resume and
-  network changes. Source changes alone do not change the running app.
+- Sources and vault checks run concurrently before listing; the duplicate vault
+  check and repeated capabilities request are removed. Auxiliary controls/jobs
+  update after contents display. Stale/cancelled loads cannot replace the listing.
+- Foreground folder/metadata reads share authenticated WebSocket sessions, closed
+  on background/removal. Network failures reconnect with HTTP fallback; unsupported
+  servers and oversized messages retain HTTP compatibility. Media, mutations and
+  File Provider remain HTTP.
+- Race-enabled WebSocket/filesystem/authentication regressions, Go vet, Swift
+  syntax/project/source-isolation checks pass. Protocol tests cover authentication,
+  origin, query encoding, multiplexing, HTTP parity, access/boundary errors,
+  reconnection, response limits, vault-gate availability and fresh lock denial.
+- Apple validation 46226087189 passes 183 unit/four UI tests. All five new transport
+  tests pass first attempts: response correlation, cancellation/late replies,
+  disconnects, app opt-in/provider exclusion and inactive lifecycle. The existing
+  normalized HEVC seek test passes on its automatic retry after one timeout.
+- Initial full-server attempts lacked media/process tools and sufficient fixture
+  disk reserve. Final `go test ./...` passes against the actual prepared VPS
+  runtime with FFmpeg 7.1.5, rclone 1.76.0, bounded 8 GiB scratch and a test-only
+  process inspection utility. No production dependencies were changed for tests.
+- Requested VPS/Pi deployments and TestFlight 60 completed; both public WebSocket
+  paths pass folder reads, multiplexing, idle heartbeat/pong, anonymous/unsafe
+  rejection and HTTP fallback. Both servers are locked and archive queues zero.
+  Unlock-dependent live checks were skipped at owner instruction; device timing
+  remains manual. Details and limits are in RELEASING.md.
+- All task test/deployment workspaces, backings, images, toolchains, caches,
+  transfers, helpers, config copies, reviewed simulator artifact and unused SSH
+  key are removed; current production images/layers and signing material remain.
+  Shared builder is stopped with original state restored. No delivery step pending.
 
 ## Pi imported thumbnail timestamp compatibility — November 28, 2026
 

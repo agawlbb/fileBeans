@@ -1,5 +1,22 @@
 # Permanent independent VPS and Pi servers
 
+## Foreground WebSocket runtime — November 29, 2026
+
+Source `279f2b0` is deployed on VPS and Pi; TestFlight 60 is VALID / IN_BETA_TESTING.
+VPS image `filebeans-api:279f2b0-websocket` has manifest
+`sha256:d07a11189b1774f476a9f9d3aca3aea4c10cba547147916b7eed2f7d526e85a8`.
+Pi keeps app/tag 0.1.8 and now pulls manifest
+`sha256:aff5bd05b9184289ddff957ccedab83d97b2acdc27d4eb3f22633dbd8b97492b`.
+Supervisor reinstalled the prebuilt image with its supported force option;
+app data/configuration, broker/tools, TLS identity and limits are preserved.
+No SSH access expansion was installed. Public VPS and Pi WebSocket folder reads,
+heartbeats and access guards pass; both queues remain zero while locked.
+Unlock-dependent checks were skipped at owner instruction. Current registry has
+15 blobs / 123,399,665 bytes. Temporary staging, drain, old unreferenced image and
+manifest/config, VM workspaces/toolchains/exports and unused task key are removed.
+See RELEASING.md for complete validation, delivery and cleanup evidence.
+
+
 The owner accepted this setup as permanent on November 28, 2026 and explicitly
 authorized merging the trial branches into main and deleting their worktrees.
 Local and cellular connections, cross-server moves/copies and improved FileBeans

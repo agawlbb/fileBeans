@@ -1,3 +1,64 @@
+## Foreground WebSocket browsing — TestFlight 60 (November 29, 2026)
+
+Released **0.1.0 (60)** from `279f2b0` on `main`. Folder access refreshes sources
+and vault state concurrently, then lists children without the repeated vault
+check. Capability/protection controls and transfer activity update after the
+listing. Foreground folder and metadata reads share authenticated WebSockets
+across views, with heartbeat, reconnection, cancellation and HTTP fallback.
+
+[Apple validation 46226087189](https://github.com/agawlbb/fileBeans/actions/runs/46226087189)
+passed 183 unit tests and four UI tests. All five new WebSocket tests passed on
+first attempts; the existing normalized HEVC seek test timed out once and passed
+its automatic retry. [Signed release 46226703509](https://github.com/agawlbb/fileBeans/actions/runs/46226703509)
+passed archive/export, upload and temporary credential cleanup. Apple build
+`d239b151-d85a-4287-b179-43c7d521cb93` is **VALID / IN_BETA_TESTING**, not expired,
+with automatic notifications enabled. The existing Joe internal group retains
+access to all builds; no audience or permanent signing changes were made.
+
+Both API deployments are finished and verified. VPS runs
+`filebeans-api:279f2b0-websocket`, manifest
+`sha256:d07a11189b1774f476a9f9d3aca3aea4c10cba547147916b7eed2f7d526e85a8`,
+API SHA-256 `75e8f643a340a14efacdfe643b4e3de6199f58700a46814955d8a4e6563ba6c5`.
+Its transferred image SHA-256 is
+`994594839fef5e5d713644fa15a2ac7983eb47e470c444de0015891be96d0f7b`.
+Only the companion image changed; 2 GiB/no-swap/128-PID limits, mounts, private
+configuration and release-41 media worker remain in place. No database migration.
+
+Pi app **0.1.8** was reinstalled from the updated VM-built prebuilt image,
+manifest `sha256:aff5bd05b9184289ddff957ccedab83d97b2acdc27d4eb3f22633dbd8b97492b`,
+API SHA-256 `961dfd14996b39b605030b477ae3857781c90405cf42a5992ca67537aafdedc5`.
+The image tag/app metadata version stays 0.1.8; its new digest identifies this
+release. Supervisor 2026.11.0 supports `rebuild` with `force: true` for image-based
+apps; this pulls the prepared image and preserves app data/configuration. The
+call timed out at the connector but was not repeated: startup logs, state and
+live WebSocket checks confirmed installation. Existing broker/tools, pinned TLS
+identity and 512 MiB/no-swap/one-CPU/128-process limits remain unchanged.
+No build or compilation ran on Pi or VPS. No additional renderer tools installed.
+
+Both public API paths passed authenticated multiplexed requests, folder reads,
+30-second idle heartbeat/pong survival, anonymous-upgrade rejection, unsafe-path
+denial and HTTP fallback. Both servers remained locked with zero active transfers
+and zero pending archive originals/changes/work/problems; the temporary deployment
+drain was removed. Unlock-dependent production reads were skipped at the owner's
+explicit instruction. Device/LAN/cellular latency acceptance remains manual.
+The full Go service/protection suite passes against the prepared runtime with
+FFmpeg 7.1.5, pinned rclone 1.76.0 and a test-only process inspection utility.
+Targeted race regressions, Go vet and Swift syntax/source-isolation checks pass.
+
+Cleanup verified: VPS `.deploy-websocket-279f2b0` and its 1 GiB backing,
+operation-local config copies/helper/transfers and drain are absent. Superseded
+unreferenced VPS `df5115d-filename` and Pi manifest/config were removed; all
+current layers and the separate media-worker image are preserved. Current Pi
+registry has 15 blobs / 123,399,665 bytes, within 128 MiB. Temporary SSH access was
+rejected and never installed; original authorized keys/forwarding remain intact,
+and the unused task key was removed. VM `.build/websocket-release` and
+`.build/websocket-buildkit`, both 8 GiB backings, preparation/test containers,
+loaded test image, toolchains, exports and caches were removed. Shared builder
+is stopped with its original state mount restored. Reviewed simulator artifact
+was deleted; release workflow has no retained IPA/artifact. Permanent signing
+credentials remain. VM: 114 GiB free disk / 3226 MiB available memory; VPS: 28 GiB
+free disk. No deployment or app build remains pending for this release.
+
 ## Source, delete and Pi-thumbnail corrections — TestFlight 57
 
 Build **0.1.0 (57)** was signed from runtime source `03ab502` on the isolated

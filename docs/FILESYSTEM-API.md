@@ -15,6 +15,9 @@ Files remains a deferred follow-up.
 
 ## Foreground read sessions (November 29, 2026)
 
+Delivered from `279f2b0` on VPS and Pi, with TestFlight 60. See RELEASING.md for
+runtime identities, live checks and the skipped unlock-dependent acceptance.
+
 The app opens an authenticated `wss` connection at `/v1/fs/session` when active
 and shares it across folder views. The same configured HTTPS base-path prefix
 applies (for example `/companion/v1/fs/session`). Backgrounding or removing a
