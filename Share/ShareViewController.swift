@@ -2,6 +2,16 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 final class ShareViewController: UIViewController {
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        Task { await ForegroundReadSession.shared.setActive(true) }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        Task { await ForegroundReadSession.shared.setActive(false) }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         let host = UIHostingController(rootView: ShareUploadView(context: extensionContext))
@@ -44,7 +54,12 @@ struct ShareUploadView: View {
             }
             .navigationTitle("Upload To")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cancel() } } }
-            .task { await load() }
+            .task {
+                // Activate before presenting destinations; the extension has
+                // its own process and never runs MyFilesApp's lifecycle hooks.
+                await ForegroundReadSession.shared.setActive(true)
+                await load()
+            }
         }
     }
     private func load() async {
@@ -118,6 +133,7 @@ struct ShareUploadView: View {
                     try await UploadQueue.shared.enqueue(files, connection: connection, source: "drive", parent: folder.id, scoped: false)
                 }
                 await UploadQueue.shared.waitForScheduling()
+                await ForegroundReadSession.shared.setActive(false)
                 cleanup()
                 context?.completeRequest(returningItems: nil)
             } catch { self.error = error.localizedDescription; submitting = false }
@@ -126,7 +142,10 @@ struct ShareUploadView: View {
     private func cleanup() { if let directory { try? FileManager.default.removeItem(at: directory) } }
     private func cancel() {
         guard !submitting else { return }
-        cleanup()
-        context?.cancelRequest(withError: CocoaError(.userCancelled))
+        Task {
+            await ForegroundReadSession.shared.setActive(false)
+            cleanup()
+            context?.cancelRequest(withError: CocoaError(.userCancelled))
+        }
     }
 }

@@ -1016,3 +1016,23 @@ The service and protection suites pass except for the existing
 `TestRcloneCriticalErrorsAreReportedAndRedacted` dependency mismatch: this VM's
 installed rclone emits a plain-text single-file/filter error instead of the
 structured error expected by the test. No app build or deployment was run.
+
+### Share-sheet destination access (November 29, 2026)
+
+The share extension's `SourceDestinationPicker` already creates repositories
+with foreground sessions enabled. The extension now activates its own session
+pool before loading destinations and when its controller appears, and closes
+the pool on disappearance, cancellation or successful upload scheduling.
+Previously only `MyFilesApp` activated the pool; the extension's separate
+process silently used HTTP despite the picker's opt-in. The picker now uses
+the same persistent WebSocket reads and network-route recovery as app browsing.
+File Provider remains on HTTP.
+
+`scripts/validate-source.py` passes all 88 Swift syntax checks and the project,
+extension embedding and isolation checks. Apple execution is pending an
+explicitly requested build. On iOS, share a file from another app into FileBeans,
+select a connection and browse several nested destinations; verify the share
+process opens `/v1/fs/session` and reuses it for listings. Cancel and repeat,
+then schedule an upload and verify sessions close on dismissal. Repeat across
+LAN/cellular changes and with an older server to verify HTTP fallback. No
+physical-device speed measurement or Apple build was performed for this change.

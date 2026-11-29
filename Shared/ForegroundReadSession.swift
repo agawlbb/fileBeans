@@ -1,6 +1,7 @@
 import Foundation
 
-/// App-only opt-in. Extensions and inactive apps continue using ordinary HTTP.
+/// Visible-browser opt-in for the app and share extension. File Provider and
+/// inactive browsers continue using ordinary HTTP.
 /// Sessions are shared across folder views, keyed by endpoint and credential.
 actor ForegroundReadSession {
     static let shared = ForegroundReadSession()
