@@ -95,6 +95,9 @@ func (s *Service) Handler() http.Handler {
 				features = append(features, "archiveSyncV1", "archiveLinksV1", "archiveReadOnlyV1", "archiveCachedThumbnailsV1")
 			}
 		}
+		if s.config.Filesystem.Enabled {
+			features = append(features, "filesystemReadSessionV1")
+		}
 		if s.config.ProtectionSync != nil {
 			features = append(features, "protectionSyncV1")
 		}
@@ -615,7 +618,11 @@ func (s *Service) Handler() http.Handler {
 	s.vaultRoutes(mux)
 	s.protectionRoutes(mux)
 	s.protectionPeerRoutes(mux)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var handler http.Handler
+	if s.config.Filesystem.Enabled {
+		mux.HandleFunc("GET /v1/fs/session", func(w http.ResponseWriter, r *http.Request) { s.readSession(w, r, handler) })
+	}
+	handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if r.Method == "GET" && r.URL.Path == "/oauth/callback" {
@@ -642,12 +649,13 @@ func (s *Service) Handler() http.Handler {
 			reply(w, 401, map[string]string{"error": "Authentication required"})
 			return
 		}
-		if !strings.HasPrefix(r.URL.Path, "/v1/vaults") && !strings.HasPrefix(r.URL.Path, "/v1/protection") {
+		if r.URL.Path != "/v1/fs/session" && !strings.HasPrefix(r.URL.Path, "/v1/vaults") && !strings.HasPrefix(r.URL.Path, "/v1/protection") {
 			s.vaultGate.RLock()
 			defer s.vaultGate.RUnlock()
 		}
 		s.routeExplicitPeerOperations(s.archiveMirrorHandler(mux), w, r)
 	})
+	return handler
 }
 func hasDrive(r CopyRequest) bool {
 	if r.Destination.Source == "drive" {

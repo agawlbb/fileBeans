@@ -70,6 +70,7 @@ struct TrashEntry: Decodable, Identifiable {
 /// Shared with File Provider for protected local deletion only. Drive models and
 /// enumeration live exclusively in App and never enter the shared item catalog.
 final class CompanionClient: NSObject, URLSessionTaskDelegate {
+    var useForegroundSession = false
     let connection: Connection
     // The app can defer reconnecting until foreground activation. Extensions
     // leave this unset and use the same bounded transport retry immediately.
@@ -90,6 +91,9 @@ final class CompanionClient: NSObject, URLSessionTaskDelegate {
          store: SharedStore? = nil) {
         self.connection = connection.unified; self.credential = credential; self.configuration = configuration
         self.store = store
+        super.init()
+        // Metadata checks can run concurrently as soon as the client escapes.
+        _ = session
     }
     func close() { session.invalidateAndCancel(); mediaSession.close(); if connection.isGoogleDrive { googleTransport.close() } }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -156,7 +160,10 @@ final class CompanionClient: NSObject, URLSessionTaskDelegate {
             }
         }
         let r = try authorizedRequest(route, method: method, body: requestBody, key: key, permanent: permanent, query: query, headers: headers)
-        let (data, response) = try await ServerRoute.shared.data(r, connection: connection, session: session)
+        let streamed = useForegroundSession ? try await ForegroundReadSession.shared.data(r, connection: connection) : nil
+        let data: Data; let response: URLResponse
+        if let streamed { (data, response) = streamed }
+        else { (data, response) = try await ServerRoute.shared.data(r, connection: connection, session: session) }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {
             if http.statusCode == 401 { throw APIError.authentication }

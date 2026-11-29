@@ -9,13 +9,15 @@ final class Repository {
     let fileProvider: Bool
     private var protectionAvailable = false
     init(connection: Connection, store: SharedStore, token: String? = nil, fileProvider: Bool = false,
-         configuration: URLSessionConfiguration = .ephemeral) throws {
+         configuration: URLSessionConfiguration = .ephemeral, useForegroundSession: Bool = false) throws {
         guard !connection.isGoogleDrive else { throw APIError.incompatible }
         let connection = connection.unified
         self.fileProvider = fileProvider
         self.connection = connection; self.store = store
         client = FilesystemClient(connection: connection, token: token, configuration: configuration)
         companion = CompanionClient(connection: connection, credential: token, configuration: configuration, store: store)
+        client.useForegroundSession = useForegroundSession && !fileProvider
+        companion?.useForegroundSession = useForegroundSession && !fileProvider
     }
     deinit { client.close(); companion?.close() }
     func refreshProtection() async {
@@ -40,7 +42,7 @@ final class Repository {
                           userInfo: [NSLocalizedDescriptionKey: "Unlock this folder in fileBeans."])
         }
     }
-    func roots() async throws -> [StoredItem] {
+    func roots(refreshProtectionState: Bool = true) async throws -> [StoredItem] {
         let scopes = try await client.scopes().filter { $0.permissions.view }
         var result: [StoredItem] = []
         for scope in scopes {
@@ -63,14 +65,14 @@ final class Repository {
                 }
             }
         }
-        await refreshProtection()
+        if refreshProtectionState { await refreshProtection() }
         if fileProvider && !protectionAvailable { throw APIError.forbidden }
         return try protectedItems(result).filter { !fileProvider || $0.protection?.unlocked != false }
     }
-    func children(_ parent: StoredItem?) async throws -> [StoredItem] {
+    func children(_ parent: StoredItem?, refreshProtectionState: Bool = true) async throws -> [StoredItem] {
         guard let parent else { return try await roots() }
         _ = try item(parent.id)
-        await refreshProtection()
+        if refreshProtectionState { await refreshProtection() }
         if fileProvider && !protectionAvailable { throw APIError.forbidden }
         try requireProviderAccess(parent)
         try requireUnlocked(parent)

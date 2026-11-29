@@ -2,6 +2,7 @@ import Foundation
 
 /// Never puts the API token in a URL. Redirects are rejected to avoid credential leakage.
 final class FilesystemClient: NSObject, URLSessionTaskDelegate {
+    var useForegroundSession = false
     let connection: Connection
     private let token: String?
     private let configuration: URLSessionConfiguration
@@ -15,6 +16,8 @@ final class FilesystemClient: NSObject, URLSessionTaskDelegate {
     private lazy var mediaSession = MediaRangeTransport(configuration: configuration, connection: connection)
     init(connection: Connection, token: String? = nil, configuration: URLSessionConfiguration = .ephemeral) {
         self.connection = connection; self.token = token; self.configuration = configuration
+        super.init()
+        _ = session
     }
     func close() { session.invalidateAndCancel(); mediaSession.close() }
     func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -67,7 +70,10 @@ final class FilesystemClient: NSObject, URLSessionTaskDelegate {
     private struct FilesystemServiceError: Decodable { let error: String }
     func data(_ request: URLRequest) async throws -> Data {
         try Task.checkCancellation()
-        let (data, response) = try await ServerRoute.shared.data(request, connection: connection, session: session)
+        let streamed = useForegroundSession ? try await ForegroundReadSession.shared.data(request, connection: connection) : nil
+        let data: Data; let response: URLResponse
+        if let streamed { (data, response) = streamed }
+        else { (data, response) = try await ServerRoute.shared.data(request, connection: connection, session: session) }
         try check(response, body: data)
         return data
     }

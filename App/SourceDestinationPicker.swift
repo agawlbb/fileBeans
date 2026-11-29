@@ -124,11 +124,11 @@ struct SourceDestinationPicker: View {
                     } while !drivePage.isEmpty
                 }
             case .local(let item):
-                let repository = try Repository(connection: connection, store: SharedStore())
+                let repository = try Repository(connection: connection, store: SharedStore(), useForegroundSession: true)
                 result = try await repository.children(item).filter(allowedLocal).map(BrowserDestination.local)
             case nil:
                 if mode.allowsLocal, !connection.isGoogleDrive {
-                    let repository = try Repository(connection: connection, store: SharedStore())
+                    let repository = try Repository(connection: connection, store: SharedStore(), useForegroundSession: true)
                     result = try await repository.roots().filter(allowedLocal).map(BrowserDestination.local)
                 }
                 if mode.allowsDrive, connection.isGoogleDrive {

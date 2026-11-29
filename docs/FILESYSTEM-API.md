@@ -13,6 +13,50 @@ below describe historical deployments; see `RELEASING.md` for acceptance and
 retirement verification. The reported stale locked-folder listing in Apple
 Files remains a deferred follow-up.
 
+## Foreground read sessions (November 29, 2026)
+
+The app opens an authenticated `wss` connection at `/v1/fs/session` when active
+and shares it across folder views. The same configured HTTPS base-path prefix
+applies (for example `/companion/v1/fs/session`). Backgrounding or removing a
+connection closes its session. Network drops fail pending reads, fall back to
+HTTP and retry the socket after 30 seconds while foregrounded. Servers that
+reject the upgrade or credentials use HTTP until the next activation or a
+credential change. Existing File Provider requests, media and mutations retain
+HTTP. No database migration is required.
+
+The upgrade carries the existing Bearer header; tokens never enter URLs. Each
+text or binary JSON request has `id`, `path` and optional string-valued `query`:
+
+```json
+{"id":"request-1","path":"/v1/fs/resources","query":{"source":"Samba","path":"/Photos"}}
+```
+
+Responses carry the matching `id`, HTTP-equivalent `status` and JSON `body`.
+Replies can arrive out of order. The allowlist covers `/v1/fs/sources`,
+`/v1/fs/resources`, `/v1/capabilities`, `/v1/protection`, `/v1/vaults` and
+`/v1/jobs`; arbitrary routes, media and mutations are rejected. Every message
+passes through the existing HTTP authorization, archive routing and vault gates;
+an idle socket holds no vault lease. Up to four reads execute per connection,
+with 60-second request contexts, 16 KiB incoming messages and 32 MiB response
+bodies. Server pings every 25 seconds keep the session alive; missing pongs expire
+after 75 seconds. Client cancellation removes its pending callback and ignores
+late replies; server work is bounded by the connection/request context rather
+than a separate cancellation message. Capabilities advertise
+`filesystemReadSessionV1` when the filesystem API is enabled.
+
+Folder access now refreshes sources and vault state concurrently, then lists
+children using that freshly checked state without a second vault request.
+Capabilities, protection controls and job activity update after the listing;
+capabilities are fetched once per refresh. Late or cancelled loads cannot replace
+the current listing. No cached permission decision substitutes for these checks.
+
+Deploy the server endpoint and an app build to use this path. Proxies must
+support WebSocket upgrades on the same base path and allow the heartbeat traffic;
+verify public and local routes separately, including the Pi tunnel. Existing
+HTTP fallback allows either delivery order. Actual remote folder timing remains
+a device/deployment acceptance check; local protocol tests do not establish a
+remote latency improvement.
+
 ## Service and API
 
 ### Boot unit correction (November 23, 2026)

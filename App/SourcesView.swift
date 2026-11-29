@@ -74,7 +74,7 @@ private struct ServerSourceBrowser: View {
     private func load() async {
         error = nil
         do {
-            let repository = try Repository(connection: connection, store: SharedStore())
+            let repository = try Repository(connection: connection, store: SharedStore(), useForegroundSession: true)
             root = SourcesModel.singleRoot(try await repository.roots())
             resolved = true
         } catch {
@@ -124,7 +124,7 @@ final class SourcesModel: ObservableObject {
                             _ = try await GoogleDriveAuthorization.shared.accessToken(connection)
                             return (connection.id, [], nil)
                         }
-                        let repository = try Repository(connection: connection, store: SharedStore())
+                        let repository = try Repository(connection: connection, store: SharedStore(), useForegroundSession: true)
                         return (connection.id, try await repository.roots(), nil)
                     } catch { return (connection.id, nil, error.localizedDescription) }
                 }

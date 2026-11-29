@@ -75,7 +75,7 @@ struct ArchiveLinkView: View {
                         guard let found = choices.first(where: { $0.serverID == server }) else { throw APIError.missing }
                         owner = found
                     } else { owner = connection }
-                    let repository = try Repository(connection: owner, store: SharedStore())
+                    let repository = try Repository(connection: owner, store: SharedStore(), useForegroundSession: true)
                     guard var current = try await repository.roots().first(where: { $0.source == value.source }) else { throw APIError.missing }
                     let scope = try repository.store.sourceScope(owner.id, source: value.source)
                     guard FilePath.contains(value.path, in: scope) else { throw APIError.forbidden }

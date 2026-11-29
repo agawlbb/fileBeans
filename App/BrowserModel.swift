@@ -11,44 +11,64 @@ final class BrowserModel: ObservableObject {
     @Published var sourceScope = "/"
     @Published var parentProtection: FolderProtection?
     private(set) var repository: Repository?
+    private var loadID = UUID()
+    private var auxiliaryTask: Task<Void, Never>?
 
     func load(connection: Connection, parent: StoredItem?) async {
-        busy = true; defer { busy = false }
+        let id = UUID(); loadID = id
+        auxiliaryTask?.cancel()
+        busy = true; defer { if loadID == id { busy = false } }
         do {
             if repository == nil {
-                repository = try Repository(connection: connection, store: SharedStore())
+                repository = try Repository(connection: connection, store: SharedStore(), useForegroundSession: true)
                 repository?.companion?.prepareForJobRetry = { try await ServerRequestRecovery.waitUntilActive() }
             }
             guard let repository else { return }
-            if let companion = repository.companion {
-                canCreateProtectedFolder = false
-                let capabilities = try? await companion.capabilities()
-                canLinkArchive = capabilities?.features?.contains("archiveLinksV1") == true
-                canHost = capabilities?.features?.contains("publicHostingV1") == true
-                let protection = try? JSONDecoder().decode(ProtectionStatus.self, from: await companion.request("protection"))
-                if protection?.state == "unlocked" {
-                    canCreateProtectedFolder = (try? await companion.capabilities().features?.contains("protectedFoldersCreate")) == true
-                }
-            }
-            let transferJobs = try? await repository.companion?.jobs()
+            canCreateProtectedFolder = false
             if let parent {
                 // Refresh access before each listing, including after token replacement.
-                let roots = try await repository.roots()
+                async let protectionRefresh: Void = repository.refreshProtection()
+                let roots = try await repository.roots(refreshProtectionState: false)
+                await protectionRefresh
+                try Task.checkCancellation()
+                guard loadID == id else { return }
                 guard let root = roots.first(where: { $0.source == parent.source }),
                       FilePath.contains(parent.file.path, in: root.file.path) else { throw APIError.forbidden }
                 sourceScope = try repository.store.sourceScope(connection.id, source: parent.source)
                 var refreshed = parent; refreshed.permissions = root.permissions
-                let refreshedItems = try await repository.children(refreshed)
+                let refreshedItems = try await repository.children(refreshed, refreshProtectionState: false)
+                try Task.checkCancellation()
+                guard loadID == id else { return }
                 if items != refreshedItems { items = refreshedItems }
                 parentProtection = repository.protectedItem(refreshed).protection
-            } else { items = try await repository.roots() }
-            if let jobs = transferJobs {
-                FileActivity.shared.synchronize(jobs, connection: connection.id)
+            } else {
+                let roots = try await repository.roots()
+                try Task.checkCancellation()
+                guard loadID == id else { return }
+                items = roots
             }
             error = nil
+            canCreateProtectedFolder = false
+            if let companion = repository.companion {
+                auxiliaryTask = Task { [weak self] in
+                    async let capabilities = companion.capabilities()
+                    async let protectionData = companion.request("protection")
+                    async let transferJobs = companion.jobs()
+                    let caps = try? await capabilities
+                    let protection = try? JSONDecoder().decode(ProtectionStatus.self, from: await protectionData)
+                    guard !Task.isCancelled, let self, self.loadID == id else { return }
+                    self.canLinkArchive = caps?.features?.contains("archiveLinksV1") == true
+                    self.canHost = caps?.features?.contains("publicHostingV1") == true
+                    self.canCreateProtectedFolder = protection?.state == "unlocked"
+                        && caps?.features?.contains("protectedFoldersCreate") == true
+                    let jobs = try? await transferJobs
+                    guard !Task.isCancelled, self.loadID == id else { return }
+                    if let jobs { FileActivity.shared.synchronize(jobs, connection: connection.id) }
+                }
+            }
         } catch {
             // SwiftUI cancels the listing task when navigating away.
-            guard !Task.isCancelled, !(error is CancellationError),
+            guard loadID == id, !Task.isCancelled, !(error is CancellationError),
                   (error as? URLError)?.code != .cancelled else { return }
             self.error = error.localizedDescription
             if let parent, let repository {

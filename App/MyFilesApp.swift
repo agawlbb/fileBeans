@@ -18,8 +18,16 @@ struct MyFilesApp: App {
     }
     private var appContent: some View {
         SourcesView()
-                .task { UploadQueue.shared.recover() }
+                .task {
+                    UploadQueue.shared.recover()
+                    await ForegroundReadSession.shared.setActive(phase == .active)
+                    if phase == .active { await warmReadSessions() }
+                }
                 .onChange(of: phase) { _, phase in
+                    Task {
+                        await ForegroundReadSession.shared.setActive(phase == .active)
+                        if phase == .active { await warmReadSessions() }
+                    }
                     if phase == .active { UploadQueue.shared.recover() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
@@ -27,6 +35,19 @@ struct MyFilesApp: App {
                 }
     }
 
+    private func warmReadSessions() async {
+        guard let connections = try? SharedStore().connections() else { return }
+        await withTaskGroup(of: Void.self) { group in
+            for connection in connections where !connection.isGoogleDrive {
+                group.addTask {
+                    let client = FilesystemClient(connection: connection)
+                    defer { client.close() }
+                    guard let request = try? client.request("sources") else { return }
+                    _ = try? await ForegroundReadSession.shared.data(request, connection: connection)
+                }
+            }
+        }
+    }
 }
 
 @MainActor
@@ -47,6 +68,7 @@ final class ConnectionsModel: ObservableObject {
             if connection.isGoogleDrive { try GoogleTokenStore.remove(connection.id) }
             else { try TokenStore.remove(connection.id) }
             if let id = connection.companionTokenID { try TokenStore.remove(id) }
+            await ForegroundReadSession.shared.remove(connection.id)
             await ThumbnailCache.shared.clear(connection: connection.id)
             try SharedStore().remove(connection.id)
             reload()
