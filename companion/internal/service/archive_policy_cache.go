@@ -34,6 +34,23 @@ func (s *Service) cachedArchivePolicies() ([]ArchiveLink, error) {
 		before, after []byte
 	}
 	var upgrades []upgrade
+	var recovered []ArchiveLink
+	recoverLink := func(id string, original []byte, owner, localSource string) error {
+		plain, err := s.decodeRecord(id, "archiveLink", original)
+		if err != nil {
+			return err
+		}
+		var link ArchiveLink
+		if err = json.Unmarshal(plain, &link); err != nil {
+			return err
+		}
+		links = append(links, s.archiveMirrorCoordinates(link, owner, localSource))
+		// Mirrored policy bytes belong to their coordinator.
+		if owner == "" {
+			recovered = append(recovered, link)
+		}
+		return nil
+	}
 	for rows.Next() {
 		var id string
 		var original, sealed []byte
@@ -41,7 +58,12 @@ func (s *Service) cachedArchivePolicies() ([]ArchiveLink, error) {
 			return nil, e
 		}
 		if len(sealed) == 0 {
-			return nil, errArchivePolicyMiss
+			// Recover this row only. Falling back to the entire link table
+			// would require keys for unrelated, already-cached locked links.
+			if e = recoverLink(id, original, "", ""); e != nil {
+				return nil, e
+			}
+			continue
 		}
 		plain, e := s.decodeRecord("policy-"+id, "archivePolicy", sealed)
 		var envelope struct {
@@ -64,7 +86,10 @@ func (s *Service) cachedArchivePolicies() ([]ArchiveLink, error) {
 		}
 		h := sha256.Sum256(original)
 		if p.Link != id || p.Revision != hex.EncodeToString(h[:]) {
-			return nil, errArchivePolicyMiss
+			if e = recoverLink(id, original, envelope.Owner, envelope.LocalSource); e != nil {
+				return nil, e
+			}
+			continue
 		}
 		if envelope.Boundary == nil {
 			// Upgrade the readable Library-owned cache directly. Reading the
@@ -90,6 +115,7 @@ func (s *Service) cachedArchivePolicies() ([]ArchiveLink, error) {
 			return nil, err
 		}
 	}
+	s.cacheArchivePolicies(recovered)
 	return links, nil
 }
 func (s *Service) cacheArchivePolicies(links []ArchiveLink) {

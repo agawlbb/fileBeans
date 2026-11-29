@@ -995,3 +995,24 @@ using pinned rclone 1.76.0. That broader API test container uses the unchanged
 headroom; the isolated media container was separately verified at exactly 1 GiB.
 Privileged FUSE and external compatibility tests retain their opt-in gates.
 The Compose overlay validates. No production jobs, settings or services changed.
+
+### Locked-folder file operations (November 29, 2026)
+
+`TestFilesystemOperationsWithLockedFoldersAndPartialPolicies` is part of the
+ordinary companion service suite and needs no FUSE or external database. It
+locks a protected Library while exercising ordinary uploads (direct and
+resumable, including completion retry), reads, edits, folder creation, renames,
+Trash and restore. Cases cover ready, missing and stale archive policy caches.
+Protected access and writes into linked archives must still be rejected, and
+repaired policies must persist the current routing.
+
+Missing/stale entries previously triggered a whole-table archive-link reload,
+which failed on unrelated encrypted links. Cache recovery now reads only the
+affected link, retaining available boundary policies for locked links. Unknown
+boundaries still fail closed. The missing/stale regression cases fail against
+the original implementation and pass with the repair.
+
+The service and protection suites pass except for the existing
+`TestRcloneCriticalErrorsAreReportedAndRedacted` dependency mismatch: this VM's
+installed rclone emits a plain-text single-file/filter error instead of the
+structured error expected by the test. No app build or deployment was run.
