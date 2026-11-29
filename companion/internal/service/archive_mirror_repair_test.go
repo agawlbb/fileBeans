@@ -41,6 +41,13 @@ func TestArchiveMirrorRepairsLegacyBoundary(t *testing.T) {
 	if _, err := archive.db.Exec("UPDATE fb_operations SET body=? WHERE id=?", legacy, "policy-"+link.ID); err != nil {
 		t.Fatal(err)
 	}
+	archive.vaults = testVaultService().vaults
+	archive.vaults.states[0].config.Source = "VPS"
+	archive.vaults.states[0].unlocked = false
+	archive.vaults.metadataKey = nil
+	if _, err := archive.cachedArchivePolicies(); !errors.Is(err, ErrVaultLocked) {
+		t.Fatal("legacy mirror must require unavailable protected metadata", err)
+	}
 	// The authenticated coordinator supplies a complete validated replacement.
 	// An older local envelope must not permanently prevent its own upgrade.
 	if err := library.syncArchiveMirrors(context.Background()); err != nil {
@@ -51,6 +58,9 @@ func TestArchiveMirrorRepairsLegacyBoundary(t *testing.T) {
 	archive.db.QueryRow("SELECT body FROM fb_operations WHERE id=?", link.ID).Scan(&retained)
 	if !bytes.Equal(policy, repaired) || !bytes.Equal(original, retained) {
 		t.Fatal("coordinator bytes or mirror coordinates changed")
+	}
+	if _, err := archive.decodeRecord(link.ID, "archiveLink", retained); !errors.Is(err, ErrVaultLocked) {
+		t.Fatal("repair made protected metadata readable", err)
 	}
 	if err := archive.guardArchiveWrite("Samba", "/ordinary/new.txt", false); err != nil {
 		t.Fatal("ordinary write blocked", err)

@@ -61,9 +61,15 @@ func (s *Service) archivePolicyLinks() ([]ArchiveLink, error) {
 		}
 		for _, v := range configs {
 			if v.ID == endpoint.Vault && v.Source == endpoint.Source {
-				endpoint.Path = filepath.Join(v.Path, endpoint.Relative)
+				endpoint.Path = filepath.Join("/", v.Path, endpoint.Relative)
 				break
 			}
+		}
+		if endpoint.Path == "" {
+			// Parked vaults are absent from the public topology. Their withheld
+			// path is private storage, never the ordinary source's root directory.
+			// All consumers already reject the broker store before filesystem I/O.
+			endpoint.Path = "/" + brokerStore
 		}
 	}
 	for i := range links {
