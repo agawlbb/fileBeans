@@ -7,17 +7,11 @@ on:
         description: Run simulator tests without producing a device archive
         type: boolean
         default: false
-      runner:
-        description: Xcode 27 Apple Silicon runner pool
-        type: choice
-        options: [xcode-27, xcode-27-xlarge]
-        default: xcode-27
-        required: true
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

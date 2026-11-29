@@ -1471,8 +1471,11 @@ runner ([installed toolchains](https://github.com/actions/runner-images/blob/mai
 Both workflows verify that the selected device and simulator SDKs are version 27
 or later before compiling. The deployment target remains iOS 18+. Physical-device acceptance remains manual. Verify privacy answers, the privacy manifest and encryption declaration against the final shipped behavior before release.
 
-Both workflows accept the `xcode-27` and `xcode-27-xlarge` Apple Silicon runner
-pools. Both select Xcode 27.2 explicitly; simulator tests precede release.
+Both workflows are pinned to the standard `xcode-27` Apple Silicon runner, with
+no runner-selection input. Larger/paid runners, including `xcode-27-xlarge`,
+are prohibited even in public repositories. Do not override this policy for
+queue delays or simulator failures; report limitations on standard runners.
+Both select Xcode 27.2 explicitly; simulator tests precede release.
 
 Validation selects an available iPhone runtime matching the selected Xcode SDK
 (or its newest compatible installed runtime). Simulator boot has a separate

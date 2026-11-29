@@ -2,12 +2,6 @@ name: TestFlight
 on:
   workflow_dispatch:
     inputs:
-      runner:
-        description: Xcode 27 Apple Silicon runner pool for the signed release
-        type: choice
-        options: [xcode-27, xcode-27-xlarge]
-        default: xcode-27
-        required: true
       operation:
         description: Preflight checks, signed build, or TestFlight upload
         type: choice
@@ -73,7 +67,7 @@ jobs:
   release:
     needs: preflight
     if: inputs.operation == 'build' || inputs.operation == 'upload'
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    runs-on: xcode-27
     timeout-minutes: 60
     environment: testflight
     env:
