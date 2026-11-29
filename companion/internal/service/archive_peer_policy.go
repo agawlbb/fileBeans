@@ -136,12 +136,12 @@ func (s *Service) applyArchiveMirrors(in archivePeerRequest) error {
 			return err
 		}
 	}
-	ids := map[string]bool{}
+	ids := map[string]string{}
 	for _, record := range in.Records {
 		if record.Kind != "archiveLink" && record.Kind != "archivePolicy" {
 			return ErrUnsafe
 		}
-		ids[record.ID] = true
+		ids[record.ID] = record.Kind
 		if record.Kind == "archivePolicy" {
 			var envelope struct {
 				Boundary *archivePolicy `json:"archiveBoundary"`
@@ -170,6 +170,12 @@ func (s *Service) applyArchiveMirrors(in archivePeerRequest) error {
 			rows.Close()
 			return e
 		}
+		// The coordinator already authenticated and validated this replacement.
+		// A legacy local envelope without a public boundary must not block
+		// repair of that same policy after the protected archive is locked.
+		if ids[id] == "archivePolicy" {
+			continue
+		}
 		var envelope struct {
 			Boundary *archivePolicy `json:"archiveBoundary"`
 		}
@@ -177,7 +183,7 @@ func (s *Service) applyArchiveMirrors(in archivePeerRequest) error {
 			rows.Close()
 			return ErrUnsafe
 		}
-		if (envelope.Boundary.Target.Backend == in.Source || strings.HasSuffix(envelope.Boundary.Target.Backend, ":"+in.Source)) && !ids[id] {
+		if (envelope.Boundary.Target.Backend == in.Source || strings.HasSuffix(envelope.Boundary.Target.Backend, ":"+in.Source)) && ids[id] == "" {
 			obsolete = append(obsolete, id, envelope.Boundary.Link)
 		}
 	}
