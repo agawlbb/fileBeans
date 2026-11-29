@@ -1,3 +1,31 @@
+## Intermittent DNS recovery — November 29, 2026
+
+- Owner reports both sources intermittently fail with the iOS hostname lookup
+  error, then work again. Public DNS and both HTTPS source paths were reachable
+  from VM/VPS and from the home HA network during diagnosis. The originating
+  device DNS failure was not captured; this is a recovery correction, not proof
+  that the underlying DNS cause has been eliminated.
+- Source `baa9973` retries GET/HEAD once after a transient remote DNS/network
+  failure, with a cancellable 500 ms delay and fresh route selection. Failed LAN
+  reads retain immediate public-route fallback. Mutation requests are never
+  replayed; HTTP authentication and certificate failures are not retried.
+- Foreground activation resets route decisions. A network handoff also discards
+  open WebSockets and reloads sources/current folders; old asynchronous LAN
+  probes cannot repopulate a newer route generation. The initial network-monitor
+  report does not invalidate fresh probes. Source refresh preserves navigation.
+- Apple validation 46279632659 passes 188 unit tests and four UI tests, all first
+  attempts. Six new regressions verify transient public DNS recovery with the
+  same URL/authentication/query, bounded repeated failure, mutation non-replay,
+  certificate/authentication behavior and cancellation during recovery. Earlier
+  in-progress validation 46279552184 was canceled for the initial-monitor fix;
+  it is not claimed as a completed check. Whitespace checks pass.
+- Signed release 46280301621 delivered TestFlight 61 from the same source. Apple
+  dc30dec9-be2d-4c22-be0a-2ee17dd4b299 is VALID / IN_BETA_TESTING, not expired,
+  with auto-notify. Runner credentials and reviewed simulator artifacts are
+  cleaned; no local staging or IPA exists. No server source/configuration
+  changes, image builds or deployments were needed. Details are in RELEASING.md. Physical-device recurrence
+  remains the acceptance limit; no unlock-dependent test is required for this fix.
+
 ## Foreground WebSocket browsing — November 29, 2026
 
 - Sources and vault checks run concurrently before listing; the duplicate vault
@@ -11,7 +39,8 @@
   syntax/project/source-isolation checks pass. Protocol tests cover authentication,
   origin, query encoding, multiplexing, HTTP parity, access/boundary errors,
   reconnection, response limits, vault-gate availability and fresh lock denial.
-- Apple validation 46226087189 passes 183 unit/four UI tests. All five new transport
+- Apple validation 46226087189 passes 182 distinct unit/four UI tests
+  (183 unit executions including the HEVC retry). All five new transport
   tests pass first attempts: response correlation, cancellation/late replies,
   disconnects, app opt-in/provider exclusion and inactive lifecycle. The existing
   normalized HEVC seek test passes on its automatic retry after one timeout.

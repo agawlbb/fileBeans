@@ -15,8 +15,10 @@ Files remains a deferred follow-up.
 
 ## Foreground read sessions (November 29, 2026)
 
-Delivered from `279f2b0` on VPS and Pi, with TestFlight 60. See RELEASING.md for
-runtime identities, live checks and the skipped unlock-dependent acceptance.
+Delivered from `279f2b0` on VPS and Pi, with TestFlight 60. TestFlight 61 adds
+client DNS retry, route invalidation and socket/source refresh on network
+handoffs; the server wire protocol and runtime stay unchanged. See RELEASING.md
+for delivery, verification and the limits of intermittent-DNS diagnosis.
 
 The app opens an authenticated `wss` connection at `/v1/fs/session` when active
 and shares it across folder views. The same configured HTTPS base-path prefix

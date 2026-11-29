@@ -1,3 +1,40 @@
+## Intermittent connection recovery — TestFlight 61 (November 29, 2026)
+
+Released **0.1.0 (61)** from `baa9973` on `main` after the owner reported that
+both sources intermittently showed the iOS hostname lookup error, then recovered.
+Public DNS and both HTTPS source paths were reachable from VM/VPS and the home
+HA network during diagnosis. The actual device DNS failure was not captured;
+this release corrects recovery gaps without claiming to establish its root cause.
+
+GET/HEAD reads now retry once after a transient public DNS/network failure,
+with a cancellable 500 ms delay and fresh route selection. Failed local reads
+retain immediate public fallback. Failed mutations are never replayed, and
+certificate/HTTP authentication failures are not retried. Foreground activation
+clears route decisions; network handoffs also discard existing WebSockets and
+refresh sources/folders. Old asynchronous LAN probes cannot repopulate a new
+route generation. Initial monitor observations do not invalidate fresh probes.
+
+[Apple validation 46279632659](https://github.com/agawlbb/fileBeans/actions/runs/46279632659)
+passed **188 unit tests and four UI tests**, all first attempts. Six new
+regressions cover public DNS recovery with unchanged URL/query/authentication,
+bounded repeated failure, mutation non-replay, security/authentication behavior
+and cancellation during retry. Superseded run 46279552184 was canceled when the
+initial-monitor race was corrected; no passing result is claimed for that run.
+
+[Signed release 46280301621](https://github.com/agawlbb/fileBeans/actions/runs/46280301621)
+passed archive/export, upload and temporary credential cleanup. Apple build
+`dc30dec9-be2d-4c22-be0a-2ee17dd4b299` is **VALID / IN_BETA_TESTING**, not expired,
+with automatic notifications enabled. Existing beta audience/signing settings
+are preserved. The reviewed simulator artifact was removed; the canceled run
+and release workflow have no artifacts. No local build/staging/dependencies or
+IPA were created or retained. Source and release notes are committed/pushed.
+
+The existing VPS/Pi WebSocket server deployment from `279f2b0` remains current;
+no server source/configuration change, new image build or restart was needed.
+No deployment or app build remains pending. Real-device recurrence is still the
+acceptance limit; this update does not substitute for diagnosing persistent DNS
+failure if the reported error continues.
+
 ## Foreground WebSocket browsing — TestFlight 60 (November 29, 2026)
 
 Released **0.1.0 (60)** from `279f2b0` on `main`. Folder access refreshes sources
@@ -7,7 +44,8 @@ listing. Foreground folder and metadata reads share authenticated WebSockets
 across views, with heartbeat, reconnection, cancellation and HTTP fallback.
 
 [Apple validation 46226087189](https://github.com/agawlbb/fileBeans/actions/runs/46226087189)
-passed 183 unit tests and four UI tests. All five new WebSocket tests passed on
+passed 182 distinct unit tests (183 executions including one retry) and four UI
+tests. All five new WebSocket tests passed on
 first attempts; the existing normalized HEVC seek test timed out once and passed
 its automatic retry. [Signed release 46226703509](https://github.com/agawlbb/fileBeans/actions/runs/46226703509)
 passed archive/export, upload and temporary credential cleanup. Apple build
