@@ -1,5 +1,23 @@
 # Permanent independent VPS and Pi servers
 
+## Locked-folder runtime — November 29, 2026
+
+Server source `5fb9d6c` is deployed on both independent servers; TestFlight 62 is
+VALID / IN_BETA_TESTING in the existing internal group. Ordinary direct and
+resumable uploads, reads/edits, folder creation and renames pass while Pi vaults
+are parked and locked. Mirror repair and withheld-path handling have dedicated
+regressions. WebSocket multiplexing, heartbeat reuse and HTTP operations pass;
+both queues remain idle. VPS remains unlocked and Pi relocked on restart.
+
+VPS image `filebeans-api:5fb9d6c-release62` has manifest
+`sha256:02c7355589e094994e4661c7c5e151387bb41e7db76da34629c9b0da4f727131`.
+Pi keeps app/tag 0.1.8 with manifest
+`sha256:5138c9f278ebfee0d208a1d435d276e4372cbbd0d003e3e68ff559a912e785c9`.
+Existing broker/tools, limits, identities and the separate media worker remain.
+Current registry has three blobs / 83,919,344 bytes. Exact task staging, backings,
+exports, old unreferenced images/manifests and disposable caches are removed.
+See RELEASING.md for Apple validation, release identities and cleanup details.
+
 ## Foreground WebSocket runtime — November 29, 2026
 
 Source `279f2b0` is deployed on VPS and Pi; TestFlight 60 is VALID / IN_BETA_TESTING.

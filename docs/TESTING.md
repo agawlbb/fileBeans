@@ -1012,10 +1012,22 @@ affected link, retaining available boundary policies for locked links. Unknown
 boundaries still fail closed. The missing/stale regression cases fail against
 the original implementation and pass with the repair.
 
-The service and protection suites pass except for the existing
+Initial development-container validation encountered the existing
 `TestRcloneCriticalErrorsAreReportedAndRedacted` dependency mismatch: this VM's
 installed rclone emits a plain-text single-file/filter error instead of the
-structured error expected by the test. No app build or deployment was run.
+structured error expected by the test. The subsequent full service suite passes
+against the prepared production runtime with pinned rclone 1.76.0 and a test-only
+process-priority inspector; the protection suite also passes.
+
+Live Pi checks exposed two additional cases now in the ordinary test suite:
+`TestArchiveMirrorRepairsLegacyBoundary` verifies that authenticated replacement
+repairs a legacy mirror while protected metadata stays unreadable;
+`TestParkedArchivePolicyKeepsOrdinaryFilesystemWritable` verifies absent parked
+vault topology, folder creation, direct/resumable uploads, reads and renames,
+ordinary listing badges and private-store denial. Both fail before their fixes
+and pass afterward; focused race checks pass. VPS/Pi deployment from `5fb9d6c`
+passes live ordinary operations and WebSocket heartbeat reuse, including uploads
+with Pi locked. Synthetic files were purged and verified absent.
 
 ### Share-sheet destination access (November 29, 2026)
 
@@ -1029,10 +1041,13 @@ the same persistent WebSocket reads and network-route recovery as app browsing.
 File Provider remains on HTTP.
 
 `scripts/validate-source.py` passes all 88 Swift syntax checks and the project,
-extension embedding and isolation checks. Apple execution is pending an
-explicitly requested build. On iOS, share a file from another app into FileBeans,
+extension embedding and isolation checks. Standard `xcode-27` validation
+46314220416 passes 188 distinct unit and four UI tests, with one automatic retry
+each for the existing playback and full-screen gesture cases. Signed build 62
+was uploaded and Apple reports VALID; existing internal group membership is
+verified. On iOS, share a file from another app into FileBeans,
 select a connection and browse several nested destinations; verify the share
 process opens `/v1/fs/session` and reuses it for listings. Cancel and repeat,
 then schedule an upload and verify sessions close on dismissal. Repeat across
 LAN/cellular changes and with an older server to verify HTTP fallback. No
-physical-device speed measurement or Apple build was performed for this change.
+physical-device speed measurement was performed for this change.

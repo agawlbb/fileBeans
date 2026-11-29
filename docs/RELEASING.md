@@ -1,3 +1,67 @@
+## Locked-folder operations and share destinations — TestFlight 62 (November 29, 2026)
+
+Released **0.1.0 (62)** from app source `3b03d42`; server source `5fb9d6c`
+is deployed on VPS and Pi. The share extension activates its own persistent
+read sessions before destination loading and closes them on dismissal or upload
+scheduling. Missing/stale archive policies recover per row. Authenticated mirror
+updates can repair their own legacy envelopes, and a parked vault's withheld
+path resolves to inaccessible private storage instead of the ordinary source root.
+
+Live verification found the legacy mirror and parked-path cases after the first
+rollout; both were reproduced in regressions and corrected before acceptance.
+Direct/resumable uploads, completion retry, reads, edits, folder creation and
+renames now pass on both servers, including Pi while protected folders are locked.
+Synthetic files were purged and their absence checked. Both queues remain idle.
+Multiplexed WebSocket source/folder reads, unsafe-path denial and reuse after the
+25-second heartbeat pass on both public paths. VPS remains unlocked; Pi relocked
+on its broker restart, leaving protection group state partial until owner unlock.
+
+[Standard-runner validation 46314220416](https://github.com/agawlbb/fileBeans/actions/runs/46314220416)
+passed **188 distinct unit tests and four UI tests** on `xcode-27`. The existing
+playback-advancement and full-screen paging/selection tests each passed an automatic
+retry (189 unit and five UI executions). The paid-runner validation was cancelled
+when the new runner policy arrived; no result is claimed for that run. The signed
+build had already completed before that policy change. Workflow choices now allow
+only standard runners; no subsequent paid capacity was used.
+
+[Signed build 46313471465](https://github.com/agawlbb/fileBeans/actions/runs/46313471465)
+and [standard-runner upload 46316263063](https://github.com/agawlbb/fileBeans/actions/runs/46316263063)
+verified the same IPA SHA-256
+`b205e348fabda90fb437ba06183ef30d230e31c48b6fdfae965748777f994fc5`.
+Apple build `adf79215-06e3-4113-9654-cc0855a4a3c8` is **VALID / IN_BETA_TESTING**, not expired,
+with automatic notifications enabled and membership in the existing Joe internal
+group verified. That group's all-build access and tester audience were unchanged.
+Share-sheet device timing and physical-device acceptance remain manual.
+
+VPS image `filebeans-api:5fb9d6c-release62` has manifest
+`sha256:02c7355589e094994e4661c7c5e151387bb41e7db76da34629c9b0da4f727131`,
+API SHA-256 `2066458fe43b8ee7dab3b23a4ecd9abaeac2d6b804df5705ef3e9c0a18b55cce`,
+and transfer SHA-256 `0213377fec4f94833c1be4cb044a4c50f53a1f19b7e177f81866f644732af8c2`.
+Pi app/tag 0.1.8 has manifest
+`sha256:5138c9f278ebfee0d208a1d435d276e4372cbbd0d003e3e68ff559a912e785c9`,
+API SHA-256 `2db67d297fc9f80af31ad974ff4481bbf7c392f0dda1d5ae84a58df4ae5e48ce`.
+The registry retains three current blobs / 83,919,344 bytes, below 128 MiB.
+Supervisor logs confirm prebuilt-image reinstalls despite connector response
+timeouts; no unknown-outcome operation was blindly retried.
+
+The existing runtime files, broker/tools, TLS identities and media worker were
+preserved. VPS stays at 2 GiB/no-swap/128 PIDs; Pi startup confirms 512 MiB/no-swap,
+one CPU and 128 processes. No schema migration or production package upgrade.
+Full service tests pass with the actual pinned rclone/runtime and a test-only
+process-priority inspector. Focused races cover partial policies, locked mirror
+repair, parked topology and continued private-store/read-only denial.
+
+Cleanup verified: VPS `.deploy-release62`, its 1 GiB backing, temporary configs
+and drain are absent. Superseded API images and old Pi manifests/blobs were
+removed after usage checks; current API/media images remain. Eleven unrelated
+container IDs stayed unchanged; a concurrent FlightSync replacement was observed
+and left untouched. VM `.build/release62`, `.build/release62-builder` and their
+8 GiB backings, test image, exports, helpers and disposable caches are absent.
+The shared builder is stopped with its original state mount restored. All four
+task workflows have zero retained artifacts; permanent signing credentials remain.
+VM has 114 GiB free disk / 3088 MiB available memory; VPS has 28 GiB free disk.
+No server deployment or app build remains pending.
+
 ## Intermittent connection recovery — TestFlight 61 (November 29, 2026)
 
 Released **0.1.0 (61)** from `baa9973` on `main` after the owner reported that
