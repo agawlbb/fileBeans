@@ -133,6 +133,9 @@ struct BrowserView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await reload() } }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .fileBeansNetworkChanged)) { _ in
+            if scenePhase == .active { Task { await reload() } }
+        }
         .sheet(item: $archiveFolder) { item in
             ArchiveLinkView(connection: connection, folder: item) { Task { await reload() } }
         }

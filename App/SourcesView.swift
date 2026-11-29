@@ -146,6 +146,7 @@ struct SourcesView: View {
     @State private var selected: SourceDestination?
     @State private var sourcePath: [SourceDestination] = []
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @State private var settings = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var search = ""
@@ -168,6 +169,12 @@ struct SourcesView: View {
             await model.reload(connections.connections)
         }
         .onReceive(NotificationCenter.default.publisher(for: .fileBeansConnectionChanged)) { _ in connections.reload() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.reload(connections.connections) } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .fileBeansNetworkChanged)) { _ in
+            if scenePhase == .active { Task { await model.reload(connections.connections) } }
+        }
         .alert("Connections", isPresented: Binding(get: { connections.error != nil }, set: { if !$0 { connections.error = nil } })) {
             Button("OK") { connections.error = nil }
         } message: { Text(connections.error ?? "") }

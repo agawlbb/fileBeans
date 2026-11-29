@@ -20,11 +20,13 @@ struct MyFilesApp: App {
         SourcesView()
                 .task {
                     UploadQueue.shared.recover()
+                    if phase == .active { await ServerRoute.shared.reset() }
                     await ForegroundReadSession.shared.setActive(phase == .active)
                     if phase == .active { await warmReadSessions() }
                 }
                 .onChange(of: phase) { _, phase in
                     Task {
+                        if phase == .active { await ServerRoute.shared.reset() }
                         await ForegroundReadSession.shared.setActive(phase == .active)
                         if phase == .active { await warmReadSessions() }
                     }

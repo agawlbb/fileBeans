@@ -11,11 +11,13 @@ actor ForegroundReadSession {
 
     func setActive(_ value: Bool) async {
         active = value
-        if !value {
-            let previous = Array(sessions.values)
-            sessions.removeAll(); owners.removeAll()
-            for socket in previous { await socket.close() }
-        }
+        if !value { await networkChanged() }
+    }
+
+    func networkChanged() async {
+        let previous = Array(sessions.values)
+        sessions.removeAll(); owners.removeAll()
+        for socket in previous { await socket.close(error: URLError(.networkConnectionLost)) }
     }
 
     func remove(_ connection: UUID) async {
@@ -36,7 +38,13 @@ actor ForegroundReadSession {
         let route = String(url.path.dropFirst(root.count))
         guard ["capabilities", "protection", "vaults", "jobs"].contains(route)
                 || (route.hasPrefix("fs/") && Self.routes.contains(String(route.dropFirst(3)))) else { return nil }
-        let routed = try await ServerRoute.shared.prepare(request, connection: connection)
+        let routed: URLRequest
+        do { routed = try await ServerRoute.shared.prepare(request, connection: connection) }
+        catch {
+            try Task.checkCancellation()
+            guard ServerRoute.connectionFailed(error) else { throw error }
+            return nil
+        }
         try Task.checkCancellation()
         guard active, let routedURL = routed.url else { return nil }
         var endpoint = URLComponents(url: routedURL, resolvingAgainstBaseURL: false)!
@@ -70,6 +78,9 @@ actor ForegroundReadSession {
             return (result.0, HTTPURLResponse(url: url, statusCode: result.1, httpVersion: "HTTP/1.1", headerFields: nil)!)
         } catch {
             try Task.checkCancellation()
+            if ServerRoute.connectionFailed(error) {
+                await ServerRoute.shared.invalidate(connection)
+            }
             // A dropped connection or an older server must not prevent browsing.
             return nil
         }

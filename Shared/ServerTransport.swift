@@ -48,12 +48,30 @@ actor ServerRoute {
     static let shared = ServerRoute()
     private struct Entry { let local: Bool; let expires: Date }
     private var cache: [Connection: Entry] = [:]
-    private let monitor = NWPathMonitor()
-    init() {
-        monitor.pathUpdateHandler = { _ in Task { await ServerRoute.shared.clear() } }
-        monitor.start(queue: DispatchQueue(label: "fileBeans.network-route"))
+    private let monitor: NWPathMonitor?
+    private var routeGeneration = 0
+    private var observedPath = false
+    init(monitorNetwork: Bool = true) {
+        monitor = monitorNetwork ? NWPathMonitor() : nil
+        monitor?.pathUpdateHandler = { [weak self] _ in
+            Task { await self?.pathChanged() }
+        }
+        monitor?.start(queue: DispatchQueue(label: "fileBeans.network-route"))
     }
-    private func clear() { cache.removeAll() }
+    deinit { monitor?.cancel() }
+    func reset() {
+        routeGeneration += 1
+        cache.removeAll()
+    }
+    private func pathChanged() async {
+        reset()
+        // The initial monitor report establishes the path; it is not a handoff.
+        guard observedPath else { observedPath = true; return }
+        await ForegroundReadSession.shared.networkChanged()
+        await MainActor.run {
+            NotificationCenter.default.post(name: .fileBeansNetworkChanged, object: nil)
+        }
+    }
 
     func prepare(_ request: URLRequest, connection: Connection) async throws -> URLRequest {
         guard let local = connection.localURL, connection.localFingerprint != nil,
@@ -61,6 +79,7 @@ actor ServerRoute {
         let useLocal: Bool
         if let entry = cache[connection], entry.expires > Date() { useLocal = entry.local }
         else {
+            let generation = routeGeneration
             let configuration = URLSessionConfiguration.ephemeral
             configuration.timeoutIntervalForRequest = 1.5
             configuration.timeoutIntervalForResource = 2
@@ -87,6 +106,7 @@ actor ServerRoute {
                     .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid].contains(error.code) { throw error }
                 useLocal = false
             }
+            guard generation == routeGeneration else { throw URLError(.networkConnectionLost) }
             cache[connection] = Entry(local: useLocal, expires: Date().addingTimeInterval(10))
         }
         guard useLocal else { return request }
@@ -113,14 +133,29 @@ actor ServerRoute {
                 .timedOut, .dnsLookupFailed].contains(error.code)
     }
     func data(_ request: URLRequest, connection: Connection, session: URLSession) async throws -> (Data, URLResponse) {
-        let routed = try await prepare(request, connection: connection)
-        do { return try await session.data(for: routed) }
-        catch {
-            guard Self.connectionFailed(error), routed.url != request.url else { throw error }
-            preferRemote(connection)
+        var routed: URLRequest?
+        do {
+            let prepared = try await prepare(request, connection: connection)
+            routed = prepared
+            return try await session.data(for: prepared)
+        } catch {
+            guard Self.connectionFailed(error) else { throw error }
+            let failedLocalRoute = routed != nil && routed?.url != request.url
+            if failedLocalRoute { preferRemote(connection) }
+            else { invalidate(connection) }
+            // A failed mutation may already have committed: never replay it here.
             guard ["GET", "HEAD"].contains(request.httpMethod ?? "GET") else { throw error }
             try Task.checkCancellation()
-            return try await session.data(for: request)
+            if failedLocalRoute { return try await session.data(for: request) }
+            // DNS and path transitions can fail before URLSession has a usable
+            // connection. Allow one short, cancellable recovery and fresh routing.
+            try await Task.sleep(for: .milliseconds(500))
+            let retry = try await prepare(request, connection: connection)
+            return try await session.data(for: retry)
         }
     }
+}
+
+extension Notification.Name {
+    static let fileBeansNetworkChanged = Notification.Name("fileBeans.networkChanged")
 }
