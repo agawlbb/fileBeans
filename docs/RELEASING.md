@@ -1,3 +1,33 @@
+## New text filename and Trash ordering — TestFlight 63 (November 30, 2026)
+
+Released **0.1.0 (63)** from `cfee091` on `main`. New text files reserve a
+visible filename row above the editor; Save enables for a nonblank name,
+including empty-content files. Server Trash displays newest deletion timestamps
+first, independently of reconciliation/update order.
+
+[Validation 46464803751](https://github.com/agawlbb/fileBeans/actions/runs/46464803751)
+passed 188 unit tests and four distinct UI tests. The full-screen paging/selection
+UI test passed its configured automatic retry (five UI executions). Both this
+validation and [signed build 46464840696](https://github.com/agawlbb/fileBeans/actions/runs/46464840696)
+used standard `xcode-27` runners.
+[Upload 46469501786](https://github.com/agawlbb/fileBeans/actions/runs/46469501786)
+verified the retained IPA's identity and SHA-256
+`97bb3349e7c55d6b22c699d153193bedb0d4d48b84ce6a5321186e91db220b55`
+before uploading without rebuilding.
+
+Apple build `5c74e2bc-0fed-492c-9cd7-a86d59cac864` is **VALID / IN_BETA_TESTING**,
+not expired, with automatic notifications enabled. Membership in the existing
+Joe internal group is verified; its all-build access and tester audience remain
+unchanged. Physical-device filename/keyboard and Trash display acceptance remain
+manual. The separate filename-reuse regression passes; a read-only Pi check
+found the reported old API-key filename still retained in Trash. No credential
+contents were read, no live file was changed, and no data-loss fix is claimed.
+
+All three task workflow artifact lists are empty. The bounded local checksum
+download was removed, runner signing cleanup passed, and no local IPA, build
+output or task staging remains. VM disk has 114 GiB free. No server deployment
+or further app build is pending for these changes; VPS/Pi runtime is unchanged.
+
 ## Locked-folder operations and share destinations — TestFlight 62 (November 29, 2026)
 
 Released **0.1.0 (62)** from app source `3b03d42`; server source `5fb9d6c`
