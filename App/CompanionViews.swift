@@ -168,7 +168,13 @@ struct TrashList: View {
     @State private var emptying = false
     @State private var busy = false
     @State private var pending: Set<String> = []
-    private var visible: [TrashEntry] { entries.filter { $0.source == source && ($0.state == "retained" || $0.state == "purging") } }
+    private var visible: [TrashEntry] {
+        entries.filter { $0.source == source && ($0.state == "retained" || $0.state == "purging") }
+            .sorted {
+                if $0.deleted != $1.deleted { return $0.deleted > $1.deleted }
+                return $0.id < $1.id
+            }
+    }
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
