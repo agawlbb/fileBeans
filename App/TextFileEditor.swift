@@ -21,16 +21,21 @@ struct TextFileEditor: View {
     var body: some View {
         NavigationStack {
             VStack {
-                if item == nil {
-                    TextField("Name", text: $name)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .padding(.horizontal)
-                }
                 if ready {
                     TextEditor(text: $text).font(.body.monospaced())
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 } else if busy { ProgressView() }
                 else { Button("Retry") { Task { await load() } } }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if item == nil {
+                    TextField("Name", text: $name)
+                        .textFieldStyle(.roundedBorder)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityLabel("File name")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding()
+                }
             }
             .navigationTitle(item?.file.name ?? "New Text File")
             .navigationBarTitleDisplayMode(.inline)
