@@ -1,3 +1,36 @@
+## Archive encoder memory allowance — December 2, 2026
+
+Deployed worker source `4ad7fae` as `filebeans-media:4ad7fae-memory`, raising
+the subprocess allocation/admission allowance from 640 to 896 MiB. Docker stays
+at 1 GiB/no swap, with the existing pressure guards and encoding settings.
+The worker-only cutover used the archive drain marker at an idle boundary;
+the API and fourteen other container IDs remained unchanged.
+
+The VM-built image passed real encoding and immediate full-decode validation
+of the failed `JPhone.mp4` before transfer. FFmpeg and x265 checksums match the
+prior runtime. The transferred archive SHA-256 is
+`6869531654e347fbffd69510a99a3a18e70a4680e065cec6222120db2c5418ae`;
+the deployed image manifest is
+`sha256:fc45e2dc268c414831f319efb2f896322159b28d6ef9eb9f9fb5acb84e4c2193`,
+with worker binary SHA-256
+`1509ffece1a1f4a0940dc0863135fe23bcb0cf2fa6a92fb3f93ca6ee016a92cf`.
+
+The normal scheduled retry completed encoding, validation, publication and
+checksum-verified original backup. The queue returned to zero pending work,
+originals and problems. Independent live probing confirms a 2,113,042-byte HEVC
+10-bit 1080x1620 output. An authenticated, certificate-pinned archive hash read
+confirms the original still matches SHA-256
+`6daa8a41430d11f385677d3401c1ee5a403f7ef95bb57fcbaac218d6ea4e6034`.
+The actual live encoder limit was 939,524,096 bytes; its 2 GiB address-space
+limit remains. Peak container memory was 729,546,752 bytes (about 696 MiB),
+with zero memory-limit/OOM events, OOM kills or worker restarts.
+
+The drain, VPS `.deploy-worker-4ad7fae` transfer filesystem/backing, VM
+`.build/deploy-worker-4ad7fae` build/cache/export files and both bounded backing
+files are removed. The test container/local image and unused old VPS worker
+image are removed; the shared VM builder is stopped with its original cache
+restored. No deployment or worker/mobile app build remains pending.
+
 ## New text filename and Trash ordering — TestFlight 63 (November 30, 2026)
 
 Released **0.1.0 (63)** from `cfee091` on `main`. New text files reserve a

@@ -1076,4 +1076,5 @@ The source now uses the tested 896 MiB allocation/admission budget, with the
 memory and encoder tests pass, including the new admission boundary regression.
 Runtime tests and source checks used bounded VM containers and disk scratch;
 all task scratch, copied media/runtime files and temporary caches were removed.
-The worker image build and deployment remain pending an explicit request.
+The requested worker image build and deployment subsequently passed real-image
+and live-job verification; see the December 2 entry in `RELEASING.md`.
