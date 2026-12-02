@@ -441,10 +441,10 @@ back to API-local encoding. An omitted socket preserves embedded operation for
 compatibility and rollback.
 
 Use **uncapped CPU, CPU shares 128, 1 GiB memory, no swap and 128 PIDs**. Encoder
-children retain niceness 10 and idle I/O priority, with a 640 MiB data limit,
+children retain niceness 10 and idle I/O priority, with an 896 MiB data limit,
 2 GiB virtual-address limit and no core dumps. Virtual address space is not the
 resident memory budget: the container remains capped at 1 GiB. Admission requires
-640 MiB of container headroom and 2.5 GiB host availability. The worker checks
+896 MiB of container headroom and 2.5 GiB host availability. The worker checks
 pressure every second, cancels above 75% container working set or below 1 GiB host
 availability, and retains the 30-second healthy recovery period. Unknown metrics
 defer safely. Quality and codec settings remain unchanged; oversized files may

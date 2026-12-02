@@ -151,6 +151,27 @@ func TestMediaWorkerCapabilitiesAndRestart(t *testing.T) {
 	}
 }
 
+func TestMediaWorkerMemoryAdmissionBudget(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		used uint64
+		want bool
+	}{
+		{"full encoder allowance available", 128 << 20, true},
+		{"encoder allowance would exceed container", (128 << 20) + 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			worker := healthyMediaWorker()
+			worker.archiveMemory.read = func() (archiveMemorySample, error) {
+				return archiveMemorySample{available: 4 << 30, limit: 1 << 30, used: tc.used}, nil
+			}
+			if got := worker.archiveMemory.canStart(time.Now(), false); got != tc.want {
+				t.Fatalf("admission = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestMediaWorkerMemoryDeferral(t *testing.T) {
 	worker := healthyMediaWorker()
 	worker.archiveMemory.read = func() (archiveMemorySample, error) {

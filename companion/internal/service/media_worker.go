@@ -13,7 +13,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const mediaWorkerDataLimit = uint64(640 << 20)
+// Fits the tested video workload while leaving 128 MiB for worker overhead
+// inside the 1 GiB container. Admission and pressure checks remain separate.
+const mediaWorkerDataLimit = uint64(896 << 20)
 const mediaPacketLimit = 64 << 10
 
 // The protocol carries capabilities (open descriptors), never executable names

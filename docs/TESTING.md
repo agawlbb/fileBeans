@@ -1052,3 +1052,28 @@ process opens `/v1/fs/session` and reuses it for listings. Cancel and repeat,
 then schedule an upload and verify sessions close on dismissal. Repeat across
 LAN/cellular changes and with an older server to verify HTTP fallback. No
 physical-device speed measurement was performed for this change.
+
+### Archive encoder allocation budget (December 2, 2026)
+
+`JPhone.mp4` (11,481,870 bytes, 1174x1762, 150 frames) reproduced an x265
+allocation failure with the old 640 MiB subprocess data limit even in a 2 GiB
+container. The source's encoding settings were preserved throughout testing.
+Production FFmpeg and x265 checksums matched the VM runtime.
+
+The existing production worker binary, with a test-only launcher overriding the
+subprocess data limit to 896 MiB, completed two consecutive encodes and immediate
+worker full-decode validations in one 1 GiB/no-swap container. No extra readiness
+waits were inserted. The test also enforced 896 MiB admission headroom before
+each request, and the worker's existing pressure monitor remained active. Peak
+working set across those two runs was 729,649,152 bytes (about 696 MiB), below
+the 768 MiB pressure cutoff; host available memory stayed above 3.3 GiB. There
+were no cgroup memory-limit or OOM events. An earlier immediate validation was
+deferred for memory; that run did not record enough metrics to establish why.
+These results establish a working budget for this file, not for all videos.
+
+The source now uses the tested 896 MiB allocation/admission budget, with the
+1 GiB container and codec settings unchanged. Focused media-worker, archive
+memory and encoder tests pass, including the new admission boundary regression.
+Runtime tests and source checks used bounded VM containers and disk scratch;
+all task scratch, copied media/runtime files and temporary caches were removed.
+The worker image build and deployment remain pending an explicit request.
