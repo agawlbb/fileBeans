@@ -16,7 +16,9 @@ services:
     cgroup: private
     mem_limit: 2g
     memswap_limit: 2g
-    cpus: 1
+    cpus: 0
+    cpu_quota: 0
+    cpu_shares: 1024
     pids_limit: 128
     ulimits:
       core: {soft: 0, hard: 0}

@@ -43,16 +43,19 @@ while True:
 
 
 class ContainerTests(unittest.TestCase):
-    def test_limits_reject_unbounded_memory_cpu_pids_and_swap(self):
+    def test_limits_keep_memory_pids_swap_bounded_with_shares_only_cpu(self):
         valid = {"memory.max": "2147483648", "memory.swap.max": "0",
-                 "pids.max": "128", "cpu.max": "100000 100000"}
+                 "pids.max": "128", "cpu.max": "max 100000", "cpu.weight": "39"}
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             for name, value in valid.items():
                 (root / name).write_text(value)
             contained.require_limits(root)
+            (root / "cpu.max").write_text("100000 100000")
+            contained.require_limits(root)
+            (root / "cpu.max").write_text(valid["cpu.max"])
             for name, value in {"memory.max": "max", "pids.max": "max",
-                                "cpu.max": "max 100000", "memory.swap.max": "1"}.items():
+                                "cpu.max": "0 100000", "cpu.weight": "0", "memory.swap.max": "1"}.items():
                 with self.subTest(name=name):
                     (root / name).write_text(value)
                     with self.assertRaises(ValueError):
