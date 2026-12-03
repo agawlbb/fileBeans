@@ -1,13 +1,15 @@
 ## Shares-only CPU startup — December 3, 2026
 
-Prepared and tested; image build/deployment awaiting explicit approval. The
-contained supervisor previously required a finite CPU quota and rejected the
-owner-requested shares-only configuration. Accept `cpu.max=max PERIOD` with a
-valid CPU weight while retaining finite memory/process limits and zero swap.
-The contained Compose template uses uncapped CPU and tier-4 shares (1024).
-All seven supervisor tests pass, including uncapped CPU acceptance and invalid
-CPU scheduling, unbounded memory/process and enabled-swap rejection. Existing
-supervision, credentials, mount isolation and vault lifecycle are unchanged.
+CPU-policy correction authorized; image build and deployment in progress.
+The contained supervisor no longer reads CPU controller files or requires a
+quota/weight to start. Only finite memory/process ceilings and zero swap remain
+startup requirements. The deployment template clears CPU caps and preserves
+Tier 4 shares (1024), with access to all four VPS CPUs. This supersedes the
+incorrect one-CPU quota in the earlier containment rollout below.
+
+All eight supervisor tests pass, including shares-only startup and startup
+without CPU controller files, while unbounded memory/process and enabled swap
+remain rejected. Supervision, credentials and mount isolation are unchanged.
 
 ## Contained vault broker — December 3, 2026
 

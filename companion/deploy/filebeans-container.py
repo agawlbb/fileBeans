@@ -16,11 +16,7 @@ def require_limits(root=Path("/sys/fs/cgroup")):
             raise ValueError("Missing container limit")
     if (root / "memory.swap.max").read_text().strip() != "0":
         raise ValueError("Container swap must be disabled")
-    quota, period = (root / "cpu.max").read_text().split()
-    if (quota != "max" and int(quota) <= 0) or int(period) <= 0:
-        raise ValueError("Invalid container CPU scheduling configuration")
-    if not 1 <= int((root / "cpu.weight").read_text().strip()) <= 10000:
-        raise ValueError("Invalid container CPU weight")
+    # CPU shares and quota are deployment policy, not broker prerequisites.
 
 
 def api_command(config, args):
