@@ -1,23 +1,36 @@
 ## Contained vault broker — December 3, 2026
 
-Run `dev env PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_filebeans_container.py`.
-Seven tests use real synthetic subprocesses and a Unix socket to check broker
-readiness, ordered shutdown, API/broker failure, startup failure/timeout, API
-privilege-drop arguments and rejection of unbounded resource configuration.
-They create only small automatically removed fixtures. All seven pass.
+Seven supervisor tests pass:
+`dev env PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_filebeans_container.py`.
+They use real synthetic subprocesses and a Unix socket to verify readiness,
+ordered shutdown, either daemon failing, startup failure/timeout, non-root API
+identity and bounded resource requirements.
 
-Separate disposable containers using the existing development image verified
-the actual privilege transitions with the production capability configuration:
-API UID/GID 1000, no groups/capabilities, no new privileges; broker UID 0 with
-exactly its six required effective/permitted/bounding capabilities. Those
-containers used 64 MiB/no swap, one CPU, 16 processes, no network and a read-only
-root filesystem, and were removed automatically.
+The restored Go 1.26.0 passed focused broker/swap-policy regressions. The existing
+512 MiB/no-swap/one-CPU FUSE/CIFS test runtime passed protected filesystem and
+folder lifecycle, idle activity, capability checks, unprivileged writes,
+credential switching and independent recovery. Its SMB resumable-upload
+subtest skipped because the synthetic server lacks hardlinks.
 
-The new overlay parses with the installed Docker Compose, including `!override`.
-Go regression checks are blocked by the missing development toolchain. No image
-was built or deployed, so private FUSE mount lifecycle, persistent-state migration
-and live encoder integration still require the explicit rollout checks in
-RELEASING.md. Supervisor tests do not substitute for those checks.
+The prepared production image passed encrypted create/read/checksum, private
+FUSE mounts, descriptor-only media probing, container restart/unlock recovery
+and clean locking in isolated bounded containers. API UID/GID 1000 had no
+capabilities; the root broker had exactly its six required capabilities.
+Neither vault mount propagated to the VM host.
+
+Live checks passed before and after a controlled protected-stack unit restart:
+internal/public authentication and anonymous denial, source/protection status,
+ordinary synthetic create/read/checksum/removal, and a probe sent to the unchanged
+encoder through an in-memory file descriptor. Kernel ceilings, private mounts,
+process cgroups and privileges match the reviewed configuration. The host broker
+is masked and its executable/runtime removed. No memory-limit/OOM events or
+automatic restarts occurred. Private configs and fourteen other container IDs
+were preserved. Real user vaults stayed closed; the synthetic tests do not claim
+physical-device acceptance of the next user-key unlock.
+
+All test fixtures, test containers, compiler/module caches, prepared contexts,
+exports and bounded staging filesystems were removed. The restored Go toolchain
+remains installed. Image provenance and exact cleanup paths are in RELEASING.md.
 
 ## Intermittent DNS recovery — November 29, 2026
 

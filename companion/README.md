@@ -308,17 +308,18 @@ The filesystem image now packages the vault broker and gocryptfs with the API.
 three processes to the same bounded container. The API drops to its configured
 non-root control UID with no capabilities; the broker retains only its required
 mount/credential capabilities. The media worker still receives open file
-descriptors over its socket and does not mount protected storage. This source
-change is pending an explicitly requested image build and production migration;
-see the contained vault broker procedure in `../docs/RELEASING.md`.
+descriptors over its socket and does not mount protected storage. The contained
+image is deployed as `filebeans-api:d470ddf-contained`; the host broker is masked
+and its executable/runtime removed. See the contained vault broker record in
+`../docs/RELEASING.md`.
 
-The VPS uses the infrastructure repository's `infrastructure/apps/filebeans/compose.yaml`
-instead of the standalone systemd example, so it can reach the existing private
-MariaDB network without publishing a database port. Compile a static binary in
-the VM development container, package it with the CA bundle using
-`deploy/Dockerfile` (or import the equivalent root filesystem), and transfer the
-prebuilt image to production. The VPS retains the runtime binary, CA, schema SQL,
-Dockerfile and source revision for recovery. Do not build on the VPS.
+The VPS runs the prepared filesystem image on its existing private MariaDB
+network. Prepare runtime binaries and dependencies inside VM development using
+`scripts/prepare-vault-runtime.py --filesystem`, then use the canonical VM image
+builder with `deploy/Dockerfile.filesystem`. Production loads the verified image
+and retains only live configuration/state and the source-revision marker.
+Builds and deployments require explicit authorization. Do not build on the VPS;
+remove task staging and exports after verified delivery.
 
 ## Rclone companion deployment — November 17, 2026
 

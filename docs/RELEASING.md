@@ -1,83 +1,83 @@
-## Contained vault broker — December 3, 2026 (pending build and deployment)
+## Contained vault broker — December 3, 2026
 
-The filesystem runtime packages the mount broker and pinned gocryptfs inside
-FileBeans. `companion/deploy/compose.contained-vaults.yaml` must be merged last.
-Its `!override` volume list replaces the host runtime bind with a bounded private
-tmpfs and changes `/folder` to `rprivate`. It preserves the current VPS API
-configuration/state, media socket, broker configuration and persistent broker
-state. No other running container receives vault mounts. The media worker keeps
-using open descriptors passed over the existing socket.
+Finished and verified. Source `d470ddf7cf67cbb35e6d362383737fa3bf9dd9ad` is deployed
+as `filebeans-api:d470ddf-contained`. Broker, gocryptfs and API now execute inside
+FileBeans and share its 2 GiB memory ceiling, zero swap, one CPU and 128-process
+ceiling. Temporary files are bounded to 64 MiB and broker runtime to 16 MiB.
+The API runs as UID/GID 1000 with every capability set empty. The root broker
+has exactly CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID/SYS_ADMIN; only the supervisor
+retains KILL/SETPCAP to signal across UIDs and drop child capabilities.
 
-The root supervisor starts the broker with exactly its six existing required
-capabilities. It starts the API using the broker's non-root control UID/GID with
-empty groups and all capability sets cleared. Only the supervisor retains the
-additional KILL/SETPCAP capabilities for signaling across UIDs and dropping child
-capabilities. FUSE needs `/dev/fuse`, SYS_ADMIN and the existing tested AppArmor
-exception; the container is not privileged and receives no host namespaces or
-Docker socket. Broker, gocryptfs, API and their charged page cache share the
-existing 2 GiB memory ceiling, zero swap, one CPU and 128-process ceiling.
-Temporary files are bounded to 64 MiB and broker runtime to 16 MiB. Startup
-refuses missing/unbounded cgroup ceilings. Either daemon exiting stops the
-container; normal shutdown drains the API before closing broker mounts.
-One-off schema/help/maintenance commands must explicitly override the image
-entrypoint with `/filebeans`; the default entrypoint starts both services.
+The containment overlay is installed last as
+`/opt/services/filebeans/contained-vaults.compose.yaml`, with the verified image
+tag pinned directly in the installed file. Private `/folder` and runtime mounts
+replace the former host-shared mounts. The existing `userns_mode: host` preserves
+host UID mapping; PID, mount and cgroup namespaces remain separate. FUSE uses
+`/dev/fuse` and the tested AppArmor exception, without privileged mode or a
+Docker socket. The encoder receives open descriptors, never library mounts.
 
-Production remains unchanged until an explicitly requested build/deployment.
-For that rollout:
+The old host broker was stopped and disabled, then its executable, unit/drop-ins
+and empty `/run/filebeans-vaults` tree were removed. Its service is persistently
+masked. The updated protected-stack unit starts the container without a host
+broker dependency. A controlled unit restart passed with that mask in place.
+Only the existing lightweight 32 MiB alias setup helper remains on the host.
+Do not restore the legacy host broker as a fallback.
 
-1. Restore the missing development Go toolchain through the canonical VM setup
-   before packaging. Run focused broker/cgroup tests and the synthetic FUSE
-   lifecycle suite in bounded containers. Run
-   `dev env PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_filebeans_container.py`.
-   Prepare the committed filesystem runtime using
-   `scripts/prepare-vault-runtime.py --filesystem` inside development, then build
-   its companion context with the canonical VM image builder. Packaging/staging
-   requires verified disk-backed, enforceably bounded storage and cleanup.
-   No image or application build was performed for this source change.
-2. Before production transfer, verify the prepared image in an isolated bounded
-   container with synthetic data: broker/API credentials, FUSE unlock/write/read,
-   descriptor-based media access, lock and container restart. Confirm host mount
-   tables do not receive its vault mounts. Record image provenance/checksum.
-3. At an idle archive boundary, drain the API and encoder, lock all protected
-   folders and stop the old FileBeans container. Stop and disable the host broker;
-   mask it after the replacement passes. Inventory exact legacy vault and locked
-   marker mounts before stopping it. Confirm its cgroup has no remaining
-   encryption processes; remove only the inventoried obsolete FileBeans mounts
-   after checking their identities. Do not start the replacement while `/folder`
-   still contains legacy host vault/marker mounts: a recursive bind inherits them.
-   Preserve ciphertext, registry, credentials and persistent application state.
-   Do not run the host and contained brokers together against the same registry.
-4. Install the prepared image, containment overlay and updated protected-stack
-   systemd unit. Preserve the current `-config /config/filesystem-trial.json`
-   command and reviewed private configuration. Set `FILEBEANS_CONTAINED_IMAGE`
-   in the stack's existing environment. Root-owned, non-group-writable broker
-   configuration remains at `/etc/filebeans/vault-broker.json`, mounted read-only
-   at the same path; its state path and UID/GID mappings stay unchanged. Render
-   all production overlays together and verify no inherited entrypoint, device,
-   capability, volume, namespace or resource setting defeats containment. The
-   supplied volume list matches the inspected VPS, whose sole broker root is
-   `/folder`; additional roots need separate reviewed private binds.
-5. Recreate only `companion` with `--no-deps --no-build --pull never`. Verify
-   authenticated API access and anonymous denial; unlock, create/read/checksum,
-   lock and restart using synthetic protected files. Verify API UID/capabilities,
-   broker capabilities, all process cgroups and kernel memory/swap/CPU/PID limits.
-   Confirm host mount tables remain unchanged during unlock and that the encoder
-   still processes passed descriptors. Host broker must remain inactive and
-   disabled/masked across a service restart. Resume the worker only after checks.
-6. Remove exact task staging, image exports, synthetic files and obsolete
-   task-only images after validation; retain live state/configuration. Update the
-   shared deferred register with deployment evidence. No mobile app build is
-   required by this change.
+The archive queue was empty and all local vaults closed before cutover. The
+encoder was drained during migration, and the drain was removed after live
+verification. All fourteen containers other than FileBeans, including the encoder, retained
+their identities; encoder image/settings remained unchanged. All existing private configuration files were
+hash-verified unchanged; no production schema migration or user key access ran.
+Existing protected data remained closed; the next real user-key unlock remains
+a device acceptance check, separate from the synthetic lifecycle checks below.
 
-Source verification: seven synthetic supervisor tests passed, covering ordered
-shutdown, either daemon failing, startup failure/timeout, non-root API identity
-and bounded resource requirements. Separate disposable containers verified real
-setpriv transitions: API UID/GID 1000 with every capability set empty, and broker
-UID 0 with exactly CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID/SYS_ADMIN. Compose
-configuration parsing passed. Focused Go tests could not start: neither `go` nor
-the historical `/tmp/filebeans-go/go/bin/go` exists in development. Image/FUSE
-integration and live migration remain unverified. Disposable test containers
-were removed automatically; no image or staging artifacts were created.
+Verification passed:
+
+- Seven supervisor tests; focused broker/swap-policy Go regressions.
+- Isolated FUSE/CIFS lifecycle, folder operations, credential switching,
+  unprivileged writes and independent recovery. One synthetic SMB resumable-upload
+  subtest skipped because the fixture server does not implement hardlinks.
+- Packaged-image protected create/read/checksum, private mount isolation,
+  descriptor-only media probing, restart/unlock recovery and clean locking.
+- Live internal and public HTTPS authentication/anonymous denial; source and
+  protection status; ordinary synthetic create/read/checksum/removal; encoder
+  probing through an in-memory descriptor, before and after the unit restart.
+- Actual process UID/capability sets, common private cgroup, kernel resource
+  ceilings and bounded tmpfs mounts; no host vault mounts. Idle container memory
+  was 25,714,688 bytes, with zero memory-limit/OOM events and zero automatic restarts.
+
+The VM-built archive was 262,343,168 bytes. Transfer SHA-256:
+`e3e2148befb7c7472a0a86e5494fe79bc02f3a857f3e159ba6d31553176e4e5d`.
+Image config:
+`sha256:9091aeb187fb32c12cedfe1d6458a69681feba3746d4c655f6fa959a6bdd8eca`.
+Image manifest/loaded ID:
+`sha256:03122370da76853e8060aa88327e275222479011c6764c988829de5d8d1b4634`.
+The production companion source-revision file records the full source commit.
+
+Go 1.26.0 was restored inside development from its checksum-verified official
+archive (`aac1b08a0fb0c4e0a7c1555beb7b59180b05dfc5a3d62e40e9de90cd42f88235`).
+It remains installed at `/home/dev/.dev-tools/go1.26.0/go`, exposed through the
+development user's `/home/dev/.local/bin/go` and a `/usr/local/bin/go` launcher
+inside development (including login shells). Compiler/module caches were disposable.
+
+Exact VM `.build/contained-rollout-d470ddf`, both bounded filesystem backings,
+its development-namespace mount, aliases `.build/fuse-tests`,
+`.build/filesystem-runtime`, `.build/dependencies`, image export, test containers
+and local test image are absent. The shared builder is stopped and its original
+cache restored. Exact VPS `/opt/services/filebeans/.contained-rollout-d470ddf`
+and `.ext4` backing, temporary recovery copies, transfer, scripts and drain are
+absent. The unused previous VPS image `filebeans-api:5fb9d6c-release62` was removed.
+No task artifact remains; live state/configuration and installed tools are retained.
+VM has 98 GiB free; VPS has 30 GiB free and about 5.9 GiB available memory.
+No deployment or mobile app build remains pending for this change.
+
+For future filesystem image builds, prepare the committed runtime inside
+`dev` with `scripts/prepare-vault-runtime.py --filesystem`, using bounded
+disk-backed caches/staging. The canonical VM builder packages prepared artifacts;
+production only loads verified images. Merge the containment overlay last and
+validate all effective settings before restarting only `companion` with
+`--no-deps --no-build --pull never`. One-off schema/help/maintenance commands must
+explicitly use entrypoint `/filebeans`; the default starts both services.
 
 ## Archive encoder memory allowance — December 2, 2026
 
