@@ -1,15 +1,37 @@
 ## Shares-only CPU startup — December 3, 2026
 
-CPU-policy correction authorized; image build and deployment in progress.
-The contained supervisor no longer reads CPU controller files or requires a
-quota/weight to start. Only finite memory/process ceilings and zero swap remain
-startup requirements. The deployment template clears CPU caps and preserves
-Tier 4 shares (1024), with access to all four VPS CPUs. This supersedes the
-incorrect one-CPU quota in the earlier containment rollout below.
+Finished and verified. The other chat correction `deb4fce`, committed on top of
+`3fd7b38`, removes CPU scheduling prerequisites from startup entirely. These
+changes are linear history, not conflicting branches. CPU policy belongs to
+deployment configuration; finite memory/process limits and zero swap remain
+required. All eight supervisor tests pass, including absent CPU-controller files.
 
-All eight supervisor tests pass, including shares-only startup and startup
-without CPU controller files, while unbounded memory/process and enabled swap
-remain rejected. Supervision, credentials and mount isolation are unchanged.
+Owner-authorized reconciliation built and deployed
+`filebeans-api:deb4fce-shares` from exact source
+`deb4fced74b35e30a24eab3a03b4e02b71789e34`. A packaged-image test confirms
+uncapped CPU with bounded memory/swap/PIDs. The image is deployed under the
+vps_admin kernel memory policy: API, supervisor, broker and encryption share
+2 GiB/no swap/128 PIDs, tier4 shares1024 with no CPU quota, memory.low384 MiB,
+and the common6 GiB application boundary. Encoder remains1 GiB/shares128 and
+its existing image. Old host broker remains masked. Mounts, credentials and
+application data were preserved; no mobile app build or host reboot occurred.
+
+Archive SHA256 `6af922db7f845ead32854fecc5c3659645e8da1b9e288e2c09f036b368a6c62d`;
+config `sha256:1a7abd614dfcce51f27b7755c37ba8ecae945f0af0ad228ce890da7c7f600273`;
+loaded manifest `sha256:4775a8a495ac323b1ea4079c0cdcddf746def1f76fb86c9af3a385422683d212`.
+Both production source markers match. Stable startup and effective settings
+passed; anonymous capabilities returns401, all configured host healthchecks are
+healthy, and pool OOM counters remain zero. Real user-key vault unlock remains
+a device acceptance check after the restart, not a production-key test.
+
+VM8 GiB bounded build/cache/runtime/export filesystem, both namespace mounts,
+loop backing, task device node, runtime symlink and local test image are absent.
+Builder is stopped with its original cache restored. Transfer streamed directly
+into production Docker with no on-server archive; unreferenced superseded
+`filebeans-api:d470ddf-contained` was removed after validation. Live state and
+scheduled backups are preserved. No deployment or image/mobile build remains
+pending for this reconciliation. Infrastructure procedures and monitoring phase
+are recorded in vps_admin RUNBOOK.md and committed configuration.
 
 ## Contained vault broker — December 3, 2026
 
