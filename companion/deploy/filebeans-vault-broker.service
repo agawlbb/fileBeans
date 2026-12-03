@@ -1,3 +1,5 @@
+# Legacy host deployment only. Do not install for the contained filesystem image.
+# Migration and retirement procedure: docs/RELEASING.md, contained vault broker.
 [Unit]
 Description=fileBeans protected folder mount broker
 After=network-online.target remote-fs.target

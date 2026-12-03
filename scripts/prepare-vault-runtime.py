@@ -56,6 +56,11 @@ def main():
     # This is the same standalone tool used by the independent recovery tests.
     shutil.copyfile(gocryptfs, target / "gocryptfs")
     (target / "gocryptfs").chmod(0o555)
+    if args.filesystem:
+        for name in ("filebeans-vault-broker", "gocryptfs"):
+            shutil.copyfile(target / name, companion / name)
+            (companion / name).chmod(0o555)
+        shutil.copyfile(ROOT / "companion/deploy/filebeans-container.py", companion / "filebeans-container.py")
     files = {str(path.relative_to(target)): hashlib.sha256(path.read_bytes()).hexdigest()
              for path in sorted(target.rglob("*")) if path.is_file()}
     (target / "artifacts.json").write_text(json.dumps({"revision": revision, "filesystem": args.filesystem, "gocryptfs": version,

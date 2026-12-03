@@ -1,0 +1,54 @@
+# Merge last with the existing FileBeans stack on an explicitly requested rollout.
+# Replace the old companion volumes list: do not retain its host broker runtime.
+# Storage and configuration paths must match the reviewed broker configuration.
+services:
+  companion:
+    image: ${FILEBEANS_CONTAINED_IMAGE:?set verified contained FileBeans image}
+    user: "0:0"
+    init: false # Image's tini reaps broker/encryption descendants.
+    read_only: true
+    privileged: false
+    cap_drop: [ALL]
+    # Supervisor needs KILL across UIDs and SETPCAP to drop child capabilities.
+    cap_add: [SYS_ADMIN, CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL, SETPCAP]
+    devices: ["/dev/fuse:/dev/fuse:rw"]
+    security_opt: ["no-new-privileges:true", "apparmor:unconfined"]
+    cgroup: private
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 1
+    pids_limit: 128
+    ulimits:
+      core: {soft: 0, hard: 0}
+    stop_grace_period: 100s
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777
+      - /run/filebeans-vaults:rw,nosuid,nodev,noexec,size=16m,mode=0750
+    volumes: !override
+      - type: bind
+        source: /opt/services/filebeans/private
+        target: /config
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /opt/services/filebeans/state
+        target: /state
+        bind: {create_host_path: false}
+      - type: bind
+        source: /etc/filebeans/vault-broker.json
+        target: /etc/filebeans/vault-broker.json
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /var/lib/filebeans-vaults
+        target: /var/lib/filebeans-vaults
+        bind: {create_host_path: false}
+      - type: bind
+        source: /folder
+        target: /folder
+        bind: {create_host_path: false, propagation: rprivate}
+      - type: bind
+        source: /opt/services/filebeans/media-runtime
+        target: /media-runtime
+        read_only: true
+        bind: {create_host_path: false}

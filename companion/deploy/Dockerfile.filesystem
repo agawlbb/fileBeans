@@ -1,10 +1,13 @@
 # Runtime-only context prepared on VM-laptop; build only on explicit request.
 # Independent of Quantum source, images and runtime assets.
 FROM debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg poppler-utils ca-certificates util-linux && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg poppler-utils ca-certificates util-linux fuse3 python3-minimal tini && rm -rf /var/lib/apt/lists/*
 COPY filebeans /filebeans
+COPY filebeans-vault-broker gocryptfs /usr/local/bin/
+COPY filebeans-container.py /usr/local/libexec/filebeans-container.py
 COPY rclone /rclone
 COPY rclone-README.txt /usr/share/doc/rclone/README.txt
-USER 1000:1000
-ENTRYPOINT ["/filebeans"]
+RUN chmod 0555 /usr/local/bin/filebeans-vault-broker /usr/local/bin/gocryptfs /usr/local/libexec/filebeans-container.py && mkdir -p /etc/filebeans
+USER 0:0
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/bin/python3", "/usr/local/libexec/filebeans-container.py"]
 CMD ["-config", "/config/config.json"]

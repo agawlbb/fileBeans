@@ -1,3 +1,24 @@
+## Contained vault broker — December 3, 2026
+
+Run `dev env PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_filebeans_container.py`.
+Seven tests use real synthetic subprocesses and a Unix socket to check broker
+readiness, ordered shutdown, API/broker failure, startup failure/timeout, API
+privilege-drop arguments and rejection of unbounded resource configuration.
+They create only small automatically removed fixtures. All seven pass.
+
+Separate disposable containers using the existing development image verified
+the actual privilege transitions with the production capability configuration:
+API UID/GID 1000, no groups/capabilities, no new privileges; broker UID 0 with
+exactly its six required effective/permitted/bounding capabilities. Those
+containers used 64 MiB/no swap, one CPU, 16 processes, no network and a read-only
+root filesystem, and were removed automatically.
+
+The new overlay parses with the installed Docker Compose, including `!override`.
+Go regression checks are blocked by the missing development toolchain. No image
+was built or deployed, so private FUSE mount lifecycle, persistent-state migration
+and live encoder integration still require the explicit rollout checks in
+RELEASING.md. Supervisor tests do not substitute for those checks.
+
 ## Intermittent DNS recovery — November 29, 2026
 
 - Owner reports both sources intermittently fail with the iOS hostname lookup

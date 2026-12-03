@@ -303,6 +303,15 @@ test. An iOS build/release requires its separate existing workflow authorization
 
 ## Deployed container packaging
 
+The filesystem image now packages the vault broker and gocryptfs with the API.
+`deploy/compose.contained-vaults.yaml` keeps their mounts private and charges all
+three processes to the same bounded container. The API drops to its configured
+non-root control UID with no capabilities; the broker retains only its required
+mount/credential capabilities. The media worker still receives open file
+descriptors over its socket and does not mount protected storage. This source
+change is pending an explicitly requested image build and production migration;
+see the contained vault broker procedure in `../docs/RELEASING.md`.
+
 The VPS uses the infrastructure repository's `infrastructure/apps/filebeans/compose.yaml`
 instead of the standalone systemd example, so it can reach the existing private
 MariaDB network without publishing a database port. Compile a static binary in
