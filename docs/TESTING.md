@@ -1,4 +1,4 @@
-## Media editing — December 3, 2026 (source only)
+## Media editing — December 3, 2026 (deployed and released as TestFlight 64)
 
 The edit suite covers photo rotation/cropping (including odd pixel dimensions),
 video trimming with audio, the descriptor-based media-worker path, encoded-copy
@@ -8,25 +8,32 @@ retry, revision/idempotency conflicts, alias/read-only rejection, protected
 journal encryption, locked-original denial, active-edit mutation guards,
 peer-original publication and restart after partial publication. These tests
 pass, including the Go race detector. The companion-wide Go suite passes with
-the single independently reproduced rclone fixture failure below excluded.
+the packaged, checksum-pinned rclone 1.76.0. Focused edit and worker tests pass
+inside the exact deployed worker image under a 1 GiB memory limit.
 
-VM static Swift/project validation passes. Apple crop-geometry/referral tests are
-included but require an explicitly requested Apple SDK build to execute. Device
+VM static Swift/project validation passes. Apple validation 47142426350 passes
+193 distinct unit tests (195 executions, with two existing playback cases passing
+their configured retry) and four UI tests. New edit/referral/text-menu tests pass. Device
 acceptance should cover rotation followed by cropping, trim playback, Cancel,
 Save, Open Original across servers, reconnecting during Save, and restoring an
 unedited Trash entry without changing the current media or its encoded copy.
 
-The full Go run also reproduces an unrelated existing failure in
-`TestRcloneCriticalErrorsAreReportedAndRedacted`: installed rclone exits with
-“can't limit to single files when using filters” before the critical-log fixture
-expected by the test. Its implementation and fixture are unchanged.
+Initial checks with the unpinned system rclone failed the existing critical-log
+fixture. Selecting the packaged rclone 1.76.0 resolved that dependency mismatch;
+no implementation or fixture change was needed.
 
-No app/image build, deployment or physical-device verification was performed.
+App/image builds and deployment passed; TestFlight 0.1.0 (64) is VALID /
+IN_BETA_TESTING. Live ordinary rotation, output dimensions, exact unedited Trash
+bytes, ten-day retention and restoration passed. Synthetic media/folders/Trash
+payloads were removed. A live temporary archive link was blocked while protected
+metadata was locked after restart; linked editing passes packaged peer tests.
+No user original was edited and physical-device/unlock-dependent acceptance is
+not claimed. RELEASING.md records delivery and exact artifact cleanup.
 
 The follow-up moves media Edit to the file's long-press menu and removes the
 preview overlay. Text-menu eligibility tests cover text/code/config files,
 binary and rich-text exclusions, misleading extensions and the 2 MB limit.
-Static validation passes; Apple SDK execution remains pending with the app build.
+Static and Apple SDK validation pass; the follow-up is included in build 64.
 
 ## Contained vault broker — December 3, 2026
 

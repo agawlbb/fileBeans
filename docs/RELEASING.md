@@ -1,3 +1,64 @@
+## Media editing — TestFlight 64 and server rollout, December 3, 2026
+
+Finished and verified. Released **0.1.0 (64)** from `becfedb` on `main`, including
+the media-edit implementation `6fe9d16` and long-press-menu follow-up. Media Edit
+appears in a file's long-press menu, with no preview overlay. Edit Text is limited
+to supported text formats within 2 MB. Unedited originals receive independent
+Trash entries with the existing ten-day retention.
+
+[Validation 47142426350](https://github.com/agawlbb/fileBeans/actions/runs/47142426350)
+passed 193 distinct unit tests and four UI tests on standard `xcode-27` runners.
+Two existing playback/seek cases passed their configured second attempt, for
+195 unit-test executions. The new edit geometry, original-referral and text-menu
+eligibility tests passed. [Signed build 47142432152](https://github.com/agawlbb/fileBeans/actions/runs/47142432152)
+and [upload 47147636494](https://github.com/agawlbb/fileBeans/actions/runs/47147636494)
+passed. Upload reused the identity-checked IPA without rebuilding; SHA-256
+`436ac5d54df40bb182f62e1ee177683baf2a7b8026658827c790bce604fae843`.
+Runner signing cleanup passed. Apple build
+`6831e89b-4b14-4da0-abc4-f46a3b07a8c7` is **VALID / IN_BETA_TESTING**, not expired,
+with automatic notifications enabled. The existing Joe internal group retains
+all-build access; no audience or tester membership was changed.
+
+The same source is deployed with infrastructure pins `d1517d8`:
+
+| Service | Image | Manifest |
+| --- | --- | --- |
+| VPS companion | `filebeans-api:becfedb-media-edit` | `sha256:6cff8e0f56304cfc0adf4c6e5e27065db83ee2f10567edf2c1de11665f5ebe6e` |
+| VPS media worker | `filebeans-media:becfedb-media-edit` | `sha256:555820baf865cf2b3e388ccfcc78f2f1f57580a78bb4df2a6970c49751227a87` |
+| Pi app 0.1.8 | `files.coffeybean.com/filebeans-pi-aarch64:0.1.8` | `sha256:c4ecf7898f1f2031e5ed6c4c5befb17797b8bcd1adca4f7d6788f193440a2f44` |
+
+All images were prepared on VM-laptop. API and worker transfers streamed directly
+into production Docker with verified SHA-256 values, leaving no server archives.
+The Pi repulled the prepared image through Supervisor; no compilation ran there.
+Its existing broker/tools remain. Registry publishing is four referenced blobs /
+89,720,230 bytes, within the 128 MiB packaging ceiling.
+
+The full Go suite passes with checksum-pinned rclone 1.76.0. Focused media-edit
+and worker tests also pass in the exact packaged worker under a 1 GiB limit;
+edit race checks and static Swift/project validation pass. Public endpoints on
+both servers verify authenticated capabilities and anonymous denial. Live ordinary
+photo rotation, output dimensions, exact pre-edit Trash bytes, ten-day retention,
+and restoration passed; synthetic media, folders and Trash payloads were removed.
+Linked-original refresh passes packaged peer integration tests. A live temporary
+link could not be created with protected archive metadata locked after restart;
+no user key was requested or user original edited. Unlock-dependent and physical
+device acceptance remain manual.
+
+All thirteen unrelated VPS container IDs and three private configuration hashes
+were unchanged. Effective service configuration changed only image pins: API
+2 GiB/no swap/128 PIDs/shares1024, worker 1 GiB/no swap/128 PIDs/shares128, with
+no CPU quota; Pi startup confirms 512 MiB/no swap/one CPU/128 processes. API and
+worker have zero restarts/OOM kills. Both archive queues are empty. Protected
+folders are locked after restart and can be unlocked in the app.
+
+The encoder drain, superseded VPS images and old Pi manifest/config are removed.
+Exact VM `.build/media-release-becfedb`, its `.ext4` backing, both namespace
+mounts, task device, runtime/dependency aliases, downloaded IPA, test binary,
+compiler/module caches and image exports are absent. Local verification images
+were removed; the builder is stopped with its original cache restored. All three
+workflow artifact lists are empty. VM/VPS disk headroom is 90/36 GiB. No task
+artifact, deployment or additional app build remains pending.
+
 ## Shares-only CPU startup — December 3, 2026
 
 Finished and verified. The other chat correction `deb4fce`, committed on top of

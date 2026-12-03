@@ -1,5 +1,20 @@
 # Permanent independent VPS and Pi servers
 
+## Media editing rollout — December 3, 2026
+
+Source `becfedb` is deployed on VPS and Pi with the updated isolated media worker;
+TestFlight 0.1.0 (64) is VALID / IN_BETA_TESTING. Pi keeps its existing app/tag
+0.1.8 and now runs manifest
+`sha256:c4ecf7898f1f2031e5ed6c4c5befb17797b8bcd1adca4f7d6788f193440a2f44`.
+Supervisor repulled the VM-built image; existing broker/tools, configuration,
+identity and 512 MiB/no-swap/one-CPU/128-process limits remain. HA is healthy and
+supported. Registry is four referenced blobs / 89,720,230 bytes; obsolete manifest
+and config were removed. Both public servers advertise `mediaEditsV1` and have
+empty archive queues. Protected folders are locked after restart. Live ordinary
+editing/Trash restoration passed; linked editing passed packaged peer tests, with
+live unlock-dependent acceptance remaining manual. No user original was edited.
+See RELEASING.md for image identities and complete cleanup evidence.
+
 ## Locked-folder runtime — November 29, 2026
 
 Server source `5fb9d6c` is deployed on both independent servers; TestFlight 62 is

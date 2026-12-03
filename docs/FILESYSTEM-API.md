@@ -64,7 +64,7 @@ remote latency improvement.
 
 ## Service and API
 
-### Photo and video edits (December 3, 2026; source only)
+### Photo and video edits (December 3, 2026; deployed with TestFlight 64)
 
 `mediaEditsV1` enables Edit in the companion file's long-press menu. Regular
 media previews have no Edit overlay. Edit Text appears only for recognized
@@ -104,8 +104,9 @@ the existing 10-day retention starts when publication succeeds. Retries reuse
 the backup and journal. Relevant moves, replacements and deletions are blocked
 while an edit is active. Completed jobs remove their exact staging directories.
 
-The app, companion and configured media worker need updated builds. No database
-schema migration is required. No build or deployment was performed for this change.
+Source `becfedb` is deployed on the VPS companion, media worker and Pi, and
+released as TestFlight 0.1.0 (64). No database schema migration was required.
+See RELEASING.md for image identities, validation, cleanup and manual acceptance.
 
 ### Boot unit correction (November 23, 2026)
 
