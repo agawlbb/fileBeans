@@ -24,6 +24,7 @@ struct BrowserView: View {
     @State private var newFolder = false
     @State private var newTextFile = false
     @State private var editingText: StoredItem?
+    @State private var editingMedia: MediaEditContext?
     @State private var newProtectedFolder = false
     @State private var protectedSelection: StoredItem?
     @State private var deleting = false
@@ -120,6 +121,7 @@ struct BrowserView: View {
             Task { await reload() }
         }
         .fullScreenCover(item: $viewer) { FolderViewer(session: $0) }
+        .sheet(item: $editingMedia) { context in MediaEditor(context: context) }
         .sheet(isPresented: $newTextFile) {
             if let parent, let repository = model.repository {
                 TextFileEditor(repository: repository, parent: parent, item: nil) { Task { await reload() } }
@@ -337,8 +339,14 @@ struct BrowserView: View {
             if canDownload(item) {
                 Button("Download", systemImage: "arrow.down.doc") { download([item]) }.disabled(downloads.busy)
             }
-            if !item.file.isDirectory,
-               item.permissions.download, item.permissions.modify, !protected(item) {
+            if canEditMedia(item) {
+                Button("Edit", systemImage: "slider.horizontal.3") {
+                    editingMedia = MediaEditContext(connection: connection, source: item.source, path: item.file.path,
+                        saved: { Task { await reload() } })
+                }
+            }
+            if canDownload(item), item.permissions.modify, !protected(item),
+               EditableText.supports(name: item.file.name, type: item.file.type, size: item.file.size) {
                 Button("Edit Text", systemImage: "square.and.pencil") { editingText = item }
             }
             if item.file.isDirectory, !item.isSource, item.permissions.modify, model.canLinkArchive {
@@ -400,6 +408,11 @@ struct BrowserView: View {
     private func reload() async { await model.load(connection: connection, parent: parent) }
     private func canHost(_ item: StoredItem) -> Bool { model.canHost && canDownload(item) && item.protection == nil && model.parentProtection == nil && !protected(item) }
     private func canDownload(_ item: StoredItem) -> Bool { !item.isSource && !item.file.isDirectory && item.permissions.download && !pending(item) && item.protection?.unlocked != false }
+    private func canEditMedia(_ item: StoredItem) -> Bool {
+        guard model.canEditMedia, canDownload(item), item.permissions.modify, !protected(item) else { return false }
+        let type = UTType(filenameExtension: (item.file.name as NSString).pathExtension)
+        return type?.conforms(to: .image) == true || type?.conforms(to: .movie) == true
+    }
     private func download(_ items: [StoredItem]) {
         guard let client = model.repository?.client, items.allSatisfy(canDownload) else { return }
         Task {
@@ -417,11 +430,7 @@ struct BrowserView: View {
             FolderViewerSession.canView(name: $0.file.name, media: $0.file.isMedia)
         }
         viewer = FolderViewerSession(files: files.map { file in
-            let type = UTType(filenameExtension: (file.file.name as NSString).pathExtension)
-            let editable = model.canEditMedia && file.permissions.modify && (type?.conforms(to: .image) == true || type?.conforms(to: .movie) == true)
-            return FolderViewerFile(id: file.id, name: file.file.name, media: file.file.isMedia,
-                edit: editable ? MediaEditContext(connection: connection, source: file.source, path: file.file.path,
-                    saved: { Task { await reload() } }) : nil) {
+            FolderViewerFile(id: file.id, name: file.file.name, media: file.file.isMedia) {
                 if file.file.isMedia {
                     let request = try await client.streamRequest(source: file.source, path: file.file.path)
                     return .movie(Movie(name: file.file.name,

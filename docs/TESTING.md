@@ -23,6 +23,11 @@ expected by the test. Its implementation and fixture are unchanged.
 
 No app/image build, deployment or physical-device verification was performed.
 
+The follow-up moves media Edit to the file's long-press menu and removes the
+preview overlay. Text-menu eligibility tests cover text/code/config files,
+binary and rich-text exclusions, misleading extensions and the 2 MB limit.
+Static validation passes; Apple SDK execution remains pending with the app build.
+
 ## Contained vault broker — December 3, 2026
 
 Seven supervisor tests pass:

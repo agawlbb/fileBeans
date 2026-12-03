@@ -1,7 +1,24 @@
 import Foundation
+import UniformTypeIdentifiers
 
 struct EditableText {
     static let maximumBytes = 2 * 1024 * 1024
+    static func supports(name: String, type: String, size: Int64?) -> Bool {
+        guard size.map({ $0 >= 0 && $0 <= Int64(maximumBytes) }) ?? true else { return false }
+        let mime = type.lowercased().split(separator: ";", maxSplits: 1).first.map(String.init) ?? ""
+        let ext = (name as NSString).pathExtension.lowercased()
+        if ["rtf", "rtfd"].contains(ext) || ["text/rtf", "text/richtext", "application/rtf"].contains(mime) { return false }
+        if mime.hasPrefix("text/") { return true }
+        if ["application/json", "application/xml", "application/javascript", "application/x-javascript",
+            "application/yaml", "application/x-yaml", "application/toml", "application/sql"].contains(mime) { return true }
+        // A known binary MIME type takes precedence over a misleading extension.
+        guard mime.isEmpty || mime == "application/octet-stream" else { return false }
+        if ["readme", "license", "licence", "copying", "makefile", "dockerfile", ".gitignore", ".gitattributes", ".env", ".editorconfig"].contains(name.lowercased()) { return true }
+        if ["md", "markdown", "yaml", "yml", "toml", "ini", "conf", "cfg", "log", "env"].contains(ext) { return true }
+        guard let fileType = UTType(filenameExtension: ext) else { return false }
+        return fileType.conforms(to: .plainText) || fileType.conforms(to: .sourceCode)
+            || fileType.conforms(to: .json) || fileType.conforms(to: .xml)
+    }
     let text: String
     private let encoding: String.Encoding
     private let marker: Data

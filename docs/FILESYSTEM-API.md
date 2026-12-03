@@ -66,7 +66,9 @@ remote latency improvement.
 
 ### Photo and video edits (December 3, 2026; source only)
 
-`mediaEditsV1` enables Edit in companion-folder media previews. Photos support
+`mediaEditsV1` enables Edit in the companion file's long-press menu. Regular
+media previews have no Edit overlay. Edit Text appears only for recognized
+plain-text formats within the existing 2 MB limit. Photos support
 quarter turns and free cropping; videos support selecting and previewing a trim
 range. Drive editing and animated-image editing are excluded. Media processing
 requires the existing FFmpeg/ffprobe tools or media-worker socket; linked Pi

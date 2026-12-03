@@ -2,6 +2,24 @@ import XCTest
 @testable import myFiles
 
 final class EditableTextTests: XCTestCase {
+    func testEditMenuOnlyOffersSupportedTextFormatsWithinSizeLimit() {
+        for (name, type) in [("notes.txt", "text/plain"), ("notes.md", "application/octet-stream"),
+                             ("settings.json", "application/json"), ("settings.yaml", "application/octet-stream"),
+                             ("source.swift", "application/octet-stream"), ("README", "application/octet-stream"),
+                             (".env", "application/octet-stream")] {
+            XCTAssertTrue(EditableText.supports(name: name, type: type, size: 100), name)
+        }
+        for (name, type) in [("photo.jpg", "image/jpeg"), ("clip.mp4", "video/mp4"),
+                             ("document.pdf", "application/pdf"), ("archive.zip", "application/zip"),
+                             ("document.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+                             ("rich.rtf", "text/rtf"), ("unknown.bin", "application/octet-stream"),
+                             ("misnamed.txt", "image/jpeg")] {
+            XCTAssertFalse(EditableText.supports(name: name, type: type, size: 100), name)
+        }
+        XCTAssertTrue(EditableText.supports(name: "notes.txt", type: "text/plain", size: Int64(EditableText.maximumBytes)))
+        XCTAssertFalse(EditableText.supports(name: "notes.txt", type: "text/plain", size: Int64(EditableText.maximumBytes) + 1))
+    }
+
     func testMarkdownCodeAndExtensionlessContent() throws {
         for value in ["# Notes\n\n**Bold** and café 👩‍💻\n", "{\"enabled\": true}\r\n", "#!/bin/sh\necho hello\n", "", "a\tb\n"] {
             let bytes = Data(value.utf8)
