@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+const trashRetention = 10 * 24 * time.Hour
+
 func trashDirectory(t Trash) string {
 	if t.Storage != "" {
 		return t.Storage
@@ -59,7 +61,7 @@ func (s *Service) trash(item Item, key string) (Trash, error) {
 		return t, e
 	}
 	now := time.Now().Unix()
-	t = Trash{ID: ID(), Source: item.Source, Original: p, Name: filepath.Base(p), Deleted: now, Expires: now + 10*24*3600, State: "trashing"}
+	t = Trash{ID: ID(), Source: item.Source, Original: p, Name: filepath.Base(p), Deleted: now, Expires: now + int64(trashRetention/time.Second), State: "trashing"}
 	if v := s.vaults.pathVault(item.Source, p); v != nil && v.Path != "" {
 		t.Vault = v.ID
 		t.Storage = filepath.Join("trash", t.ID)
@@ -102,6 +104,12 @@ func (s *Service) restore(id string) error {
 	}
 	if e := s.guardArchiveTrash(t); e != nil {
 		return e
+	}
+	if t.EditPending {
+		return ErrConflict
+	}
+	if t.EditBackup && !s.archiveTrusted {
+		return s.archiveWriter().restore(id)
 	}
 	if t.State != "retained" {
 		return ErrConflict
@@ -153,6 +161,12 @@ func (s *Service) restore(id string) error {
 	return a.bin.RemoveAll(trashDirectory(t))
 }
 func (s *Service) purge(t *Trash) error {
+	if t.EditPending {
+		return ErrConflict
+	}
+	if t.EditBackup && !s.archiveTrusted {
+		return s.archiveWriter().purge(t)
+	}
 	if !s.archiveTrusted {
 		archiveMu.Lock()
 		defer archiveMu.Unlock()

@@ -417,7 +417,11 @@ struct BrowserView: View {
             FolderViewerSession.canView(name: $0.file.name, media: $0.file.isMedia)
         }
         viewer = FolderViewerSession(files: files.map { file in
-            FolderViewerFile(id: file.id, name: file.file.name, media: file.file.isMedia) {
+            let type = UTType(filenameExtension: (file.file.name as NSString).pathExtension)
+            let editable = model.canEditMedia && file.permissions.modify && (type?.conforms(to: .image) == true || type?.conforms(to: .movie) == true)
+            return FolderViewerFile(id: file.id, name: file.file.name, media: file.file.isMedia,
+                edit: editable ? MediaEditContext(connection: connection, source: file.source, path: file.file.path,
+                    saved: { Task { await reload() } }) : nil) {
                 if file.file.isMedia {
                     let request = try await client.streamRequest(source: file.source, path: file.file.path)
                     return .movie(Movie(name: file.file.name,

@@ -365,6 +365,23 @@ func (s *Service) archivePeerOperation(ctx context.Context, in archivePeerReques
 		}
 	}
 	switch in.Operation {
+	case "edit-backup":
+		s.fsMu.Lock()
+		defer s.fsMu.Unlock()
+		return writer.retainUnedited(ctx, in.Source, path, in.Hash, in.Key)
+	case "edit-publish":
+		s.fsMu.Lock()
+		defer s.fsMu.Unlock()
+		return nil, publishMediaEdit(root, path, in.Other, in.Stage, in.Key, in.Hash)
+	case "edit-backup-complete":
+		var t Trash
+		if e = s.read(in.Key, "trash", &t); e != nil {
+			return nil, e
+		}
+		if t.Source != in.Source {
+			return nil, ErrUnsafe
+		}
+		return nil, writer.completeEditBackup(in.Key)
 	case "stat", "lstat":
 		var st os.FileInfo
 		if in.Operation == "stat" {
@@ -512,7 +529,7 @@ func (s *Service) receiveArchivePeer(ctx context.Context, in archivePeerRequest,
 		return ErrUnsafe
 	}
 	stage, e := clean(in.Stage)
-	if e != nil || stage == "." || stage == path || !strings.Contains("/"+stage, "/"+archiveStage+"/") {
+	if e != nil || stage == "." || stage == path || !(strings.Contains("/"+stage, "/"+archiveStage+"/") || strings.Contains("/"+stage, "/.filebeans-stage/media-edits/")) {
 		return ErrUnsafe
 	}
 	root, e := s.archiveWriter().root(in.Source)

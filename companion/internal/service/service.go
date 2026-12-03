@@ -162,6 +162,16 @@ func (s *Service) loop(ctx context.Context, lease *sql.Conn) {
 		}
 	}()
 	defer func() { cancel(); <-datasetDone }()
+	editDone := make(chan struct{})
+	go func() {
+		defer close(editDone)
+		for ctx.Err() == nil {
+			if !s.mediaEditWorker(ctx) {
+				wait(ctx, time.Second)
+			}
+		}
+	}()
+	defer func() { cancel(); <-editDone }()
 	maintenanceDone := make(chan struct{})
 	go func() { defer close(maintenanceDone); s.maintenance(ctx) }()
 	defer func() { cancel(); <-maintenanceDone }()

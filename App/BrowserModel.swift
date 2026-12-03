@@ -8,6 +8,7 @@ final class BrowserModel: ObservableObject {
     @Published var canCreateProtectedFolder = false
     @Published var canHost = false
     @Published var canLinkArchive = false
+    @Published var canEditMedia = false
     @Published var sourceScope = "/"
     @Published var parentProtection: FolderProtection?
     private(set) var repository: Repository?
@@ -58,6 +59,7 @@ final class BrowserModel: ObservableObject {
                     let protection = try? JSONDecoder().decode(ProtectionStatus.self, from: await protectionData)
                     guard !Task.isCancelled, let self, self.loadID == id else { return }
                     self.canLinkArchive = caps?.features?.contains("archiveLinksV1") == true
+                    self.canEditMedia = caps?.features?.contains("mediaEditsV1") == true
                     self.canHost = caps?.features?.contains("publicHostingV1") == true
                     self.canCreateProtectedFolder = protection?.state == "unlocked"
                         && caps?.features?.contains("protectedFoldersCreate") == true

@@ -462,6 +462,11 @@ func (s *Service) validateArchiveVaultRelocation(id, path string) error {
 }
 
 func (s *Service) archiveEndpointsIdle(endpoints ...ArchiveEndpoint) error {
+	for _, endpoint := range endpoints {
+		if e := s.guardMediaEditWrite(endpoint.Source, endpoint.Path, true); e != nil {
+			return e
+		}
+	}
 	records, err := s.records("copy")
 	if err != nil {
 		return err

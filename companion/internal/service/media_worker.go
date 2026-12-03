@@ -21,6 +21,7 @@ const mediaPacketLimit = 64 << 10
 // The protocol carries capabilities (open descriptors), never executable names
 // or paths into storage. A connection owns exactly one bounded operation.
 type mediaRequest struct {
+	Edit       *MediaEditRequest
 	Operation  string
 	Plan       mediaPlan
 	Limit      int64
@@ -256,10 +257,10 @@ func (s *Service) handleMedia(parent context.Context, conn *net.UnixConn, active
 		return
 	}
 	want := 1
-	if request.Operation == "encode" {
+	if request.Operation == "encode" || request.Operation == "edit" {
 		want = 2
 	}
-	if len(files) != want || (request.Operation != "probe" && request.Operation != "encode" && request.Operation != "validate") {
+	if len(files) != want || (request.Operation != "probe" && request.Operation != "encode" && request.Operation != "edit" && request.Operation != "validate") {
 		respond(mediaResponse{Error: "invalid media operation or descriptors"})
 		return
 	}
@@ -272,14 +273,18 @@ func (s *Service) handleMedia(parent context.Context, conn *net.UnixConn, active
 	}
 	if request.Operation != "probe" {
 		switch request.Plan.Extension {
-		case ".mp4", ".jpg", ".png", ".apng", ".webp", ".gif":
+		case ".mp4", ".jpg", ".jpeg", ".png", ".apng", ".webp", ".gif":
 		default:
 			respond(mediaResponse{Error: "invalid media extension"})
 			return
 		}
 	}
-	if request.Operation == "encode" && (request.Limit <= 0 || request.Limit > archiveOutputLimit) {
+	if (request.Operation == "encode" || request.Operation == "edit") && (request.Limit <= 0 || request.Limit > archiveOutputLimit) {
 		respond(mediaResponse{Error: "invalid media output limit"})
+		return
+	}
+	if request.Operation == "edit" && (request.Edit == nil || validateMediaEdit(*request.Edit) != nil) {
+		respond(mediaResponse{Error: "invalid media edit"})
 		return
 	}
 	select {
@@ -325,6 +330,8 @@ func (s *Service) handleMedia(parent context.Context, conn *net.UnixConn, active
 		response.Info, err = s.probeMedia(ctx, files[0], request.Count)
 	case "encode":
 		err = s.encodeArchiveMedia(ctx, files[0], files[1], request.Plan, request.Limit)
+	case "edit":
+		err = s.encodeMediaEdit(ctx, files[0], files[1], request.Plan, *request.Edit, request.Limit)
 	case "validate":
 		err = s.validateArchiveFile(ctx, files[0], request.Plan)
 	}
@@ -349,6 +356,9 @@ func (s *Service) handleMedia(parent context.Context, conn *net.UnixConn, active
 		}
 		if request.Operation == "encode" {
 			_ = unix.Unlinkat(int(files[1].Fd()), "output"+request.Plan.Extension, 0)
+		}
+		if request.Operation == "edit" {
+			_ = unix.Unlinkat(int(files[1].Fd()), "edited"+request.Plan.Extension, 0)
 		}
 	}
 	respond(response)

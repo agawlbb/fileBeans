@@ -49,6 +49,7 @@ type mediaInfo struct {
 	} `json:"format"`
 }
 type mediaPlan struct {
+	Edited    bool // full-resolution edited original; not an archive derivative
 	Video     mediaStreamInfo
 	Audio     *mediaStreamInfo
 	Image     bool

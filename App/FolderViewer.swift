@@ -7,9 +7,11 @@ struct FolderViewerFile: Identifiable {
     let name: String
     let canPrefetch: Bool
     let load: () async throws -> FolderViewerContent
+    let edit: MediaEditContext?
 
-    init(id: String, name: String, media: Bool = false, load: @escaping () async throws -> FolderViewerContent) {
+    init(id: String, name: String, media: Bool = false, edit: MediaEditContext? = nil, load: @escaping () async throws -> FolderViewerContent) {
         self.id = id; self.name = name; self.load = load
+        self.edit = edit
         let type = UTType(filenameExtension: (name as NSString).pathExtension)
         canPrefetch = media || type?.conforms(to: .image) == true || type?.conforms(to: .audiovisualContent) == true
     }
@@ -170,6 +172,7 @@ struct FolderViewer: View {
     @State private var visible = false
     @State private var wakeID = UUID()
     @State private var fullScreen = false
+    @State private var editing: MediaEditContext?
 
     private func updateScreenAwake() {
         let media = session.files.first(where: { $0.id == selected })?.canPrefetch == true
@@ -208,6 +211,7 @@ struct FolderViewer: View {
         .onChange(of: selected) { _, id in cache.select(id); updateScreenAwake() }
         .onChange(of: scenePhase) { _, _ in updateScreenAwake() }
         .onDisappear { visible = false; updateScreenAwake(); cache.clear() }
+        .sheet(item: $editing) { context in MediaEditor(context: context) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in cache.trimToSelected() }
         .onReceive(NotificationCenter.default.publisher(for: .fileBeansProtectionChanged)) { _ in cache.clear(); dismiss() }
         .overlay(alignment: .topLeading) {
@@ -224,7 +228,18 @@ struct FolderViewer: View {
         }
         .overlay(alignment: .topTrailing) {
             if !fullScreen {
-                Button("Done") { dismiss() }
+                HStack {
+                    if let context = session.files.first(where: { $0.id == selected })?.edit {
+                        Button("Edit") {
+                            cache.trimToSelected()
+                            if let content = cache.contents[selected], case .movie(let movie) = content { movie.player.pause() }
+                            editing = MediaEditContext(connection: context.connection, source: context.source, path: context.path) {
+                                context.saved(); cache.clear(); dismiss()
+                            }
+                        }
+                    }
+                    Button("Done") { dismiss() }
+                }
                     .padding().background(.regularMaterial, in: Capsule()).padding()
             }
         }

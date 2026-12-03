@@ -91,6 +91,9 @@ func (s *Service) guardArchiveWrite(source, p string, recursive bool) error {
 	if source == "drive" || source == "upload" {
 		return nil
 	}
+	if e := s.guardMediaEditWrite(source, p, recursive); e != nil {
+		return e
+	}
 	links, e := s.archivePolicyLinks()
 	if e != nil {
 		return e
@@ -171,6 +174,9 @@ func (s *Service) archiveGuarded(root rootFS, source string) rootFS {
 		// filesystem route rejects these reserved paths before touching storage.
 		if archiveCachePath(p) {
 			return nil
+		}
+		if e := s.guardMediaEditWrite(source, p, recursive); e != nil {
+			return e
 		}
 		links, e := s.archivePolicyLinks()
 		if e != nil {
@@ -304,6 +310,9 @@ func (s *Service) guardArchiveVaultWrite(id string) error {
 	return nil
 }
 func (s *Service) guardArchiveTrash(t Trash) error {
+	if t.EditBackup {
+		return nil
+	}
 	if s.archiveTrusted {
 		return nil
 	}

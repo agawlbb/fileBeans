@@ -72,6 +72,8 @@ type Job struct {
 	ItemsDone    int             `json:"itemsDone,omitempty"`
 }
 type Trash struct {
+	EditBackup    bool   `json:"editBackup,omitempty"`
+	EditPending   bool   `json:"editPending,omitempty"`
 	Vault         string `json:"vault,omitempty"`
 	LegacyStorage string `json:"legacyStorage,omitempty"`
 	Storage       string `json:"storage,omitempty"`

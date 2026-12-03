@@ -64,6 +64,47 @@ remote latency improvement.
 
 ## Service and API
 
+### Photo and video edits (December 3, 2026; source only)
+
+`mediaEditsV1` enables Edit in companion-folder media previews. Photos support
+quarter turns and free cropping; videos support selecting and previewing a trim
+range. Drive editing and animated-image editing are excluded. Media processing
+requires the existing FFmpeg/ffprobe tools or media-worker socket; linked Pi
+originals use their library coordinator rather than running an encoder on the Pi.
+
+- `GET /v1/media-edits/info?source=…&path=…` returns eligibility, the current
+  revision, oriented dimensions, image/video classification and duration.
+  Linked Library files return `editable:false` and a public `original` endpoint
+  for the app's Open Original action. Archive contains originals; Library contains
+  encoded versions. Ordinary archive writes remain forbidden.
+- `POST /v1/media-edits/jobs` requires `Idempotency-Key` and JSON fields `source`,
+  `path`, `revision`, `turns` (0–3 clockwise quarter turns), optional `crop`
+  (`x`, `y`, `width`, `height` normalized after rotation), and `start`/`end`
+  seconds. Photo time values are zero; videos cannot include photo edits.
+- `GET /v1/media-edits/jobs/{id}` reports `queued`, `publishing`, `cleanup`,
+  `completed` or `failed`, plus an optional error. Transient failures retry;
+  stale revisions and unsupported/invalid edits fail without replacing media.
+  Pi submissions and status reads for linked originals route to the coordinator.
+
+Outputs are staged and validated before publication. Edits replace the original
+and refresh its paired encoded file using the existing presets. PNG/JPEG photos
+retain compatible original formats; other supported images use the existing
+normalization output format, and trimmed videos use MP4/HEVC/AAC. Original video
+resolution is retained separately from the encoded version's existing size cap.
+Filename extensions follow the actual output format.
+
+Each save copies the exact pre-edit original into ordinary Trash under a unique
+entry, with ` unedited` before the extension (`photo unedited.jpg`). These entries
+do not trigger linked-media deletion. They restore to the suffixed name using
+normal conflict handling, preserving the edited original and encoded copy.
+While publication is incomplete, the backup is pinned against restore/purge;
+the existing 10-day retention starts when publication succeeds. Retries reuse
+the backup and journal. Relevant moves, replacements and deletions are blocked
+while an edit is active. Completed jobs remove their exact staging directories.
+
+The app, companion and configured media worker need updated builds. No database
+schema migration is required. No build or deployment was performed for this change.
+
 ### Boot unit correction (November 23, 2026)
 
 Read-only VPS inspection found `filebeans-protected-stack.service` failed:

@@ -96,6 +96,7 @@ func (s *Service) Handler() http.Handler {
 			}
 		}
 		if s.config.Filesystem.Enabled {
+			features = append(features, "mediaEditsV1")
 			features = append(features, "filesystemReadSessionV1")
 		}
 		if s.config.ProtectionSync != nil {
@@ -612,6 +613,7 @@ func (s *Service) Handler() http.Handler {
 	s.archiveRoutes(mux)
 	s.archiveSyncRoutes(mux)
 	s.filesystemRoutes(mux)
+	s.mediaEditRoutes(mux)
 	s.datasetRoutes(mux)
 	s.driveRoutes(mux)
 	s.normalizationRoutes(mux)

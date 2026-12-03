@@ -1,3 +1,28 @@
+## Media editing — December 3, 2026 (source only)
+
+The edit suite covers photo rotation/cropping (including odd pixel dimensions),
+video trimming with audio, the descriptor-based media-worker path, encoded-copy
+refusal and original referral, exact pre-edit Trash bytes and 10-day retention,
+repeated saves and restore conflicts, pending-backup protection, failed-backup
+retry, revision/idempotency conflicts, alias/read-only rejection, protected
+journal encryption, locked-original denial, active-edit mutation guards,
+peer-original publication and restart after partial publication. These tests
+pass, including the Go race detector. The companion-wide Go suite passes with
+the single independently reproduced rclone fixture failure below excluded.
+
+VM static Swift/project validation passes. Apple crop-geometry/referral tests are
+included but require an explicitly requested Apple SDK build to execute. Device
+acceptance should cover rotation followed by cropping, trim playback, Cancel,
+Save, Open Original across servers, reconnecting during Save, and restoring an
+unedited Trash entry without changing the current media or its encoded copy.
+
+The full Go run also reproduces an unrelated existing failure in
+`TestRcloneCriticalErrorsAreReportedAndRedacted`: installed rclone exits with
+“can't limit to single files when using filters” before the critical-log fixture
+expected by the test. Its implementation and fixture are unchanged.
+
+No app/image build, deployment or physical-device verification was performed.
+
 ## Contained vault broker — December 3, 2026
 
 Seven supervisor tests pass:

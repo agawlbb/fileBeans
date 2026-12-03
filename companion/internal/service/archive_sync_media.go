@@ -316,7 +316,7 @@ func (s *Service) validateArchiveFile(ctx context.Context, f *os.File, plan medi
 		if short > long {
 			short, long = long, short
 		}
-		if out.Video.Codec != "hevc" || short <= 0 || short > 1080 || long > 2560 || math.Abs(out.Duration-plan.Duration) > .5 || (out.Audio != nil) != (plan.Audio != nil) {
+		if out.Video.Codec != "hevc" || short <= 0 || !plan.Edited && (short > 1080 || long > 2560) || math.Abs(out.Duration-plan.Duration) > .5 || (out.Audio != nil) != (plan.Audio != nil) {
 			return ErrConflict
 		}
 		if out.Audio != nil && (out.Audio.Codec != "aac" || out.Audio.Channels > 2) {
