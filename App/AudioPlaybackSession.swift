@@ -46,11 +46,11 @@ final class AudioPlaybackSession {
             })
         }
         #if DEBUG
-        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willEnterForegroundNotification] {
+        for name in [UIScene.didEnterBackgroundNotification, UIScene.willEnterForegroundNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    self.isInBackground = name == UIApplication.didEnterBackgroundNotification
+                    self.isInBackground = name == UIScene.didEnterBackgroundNotification
                     if self.isInBackground {
                         self.backgroundEnteredUptime = ProcessInfo.processInfo.systemUptime
                         self.backgroundAdvanceCount = 0
