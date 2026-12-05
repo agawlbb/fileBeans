@@ -29,7 +29,7 @@ struct AudioPlaybackView: View {
                 if let album = movie.metadata.album { Text(album).font(.subheadline).lineLimit(1) }
                 Slider(value: $position, in: 0...max(duration, 1), onEditingChanged: { editing in
                     seeking = editing
-                    if !editing { movie.player.seek(to: CMTime(seconds: position, preferredTimescale: 600)) }
+                    if !editing { movie.audioSession.seek(to: position) }
                 })
                 .disabled(duration <= 0)
                 .accessibilityLabel("Playback Position")
@@ -41,11 +41,8 @@ struct AudioPlaybackView: View {
                 HStack {
                     Spacer()
                     Button {
-                        if movie.player.rate > 0 { movie.player.pause(); playing = false }
-                        else {
-                            if duration > 0, position >= duration - 0.1 { movie.player.seek(to: .zero) }
-                            movie.player.play(); playing = true
-                        }
+                        if movie.player.rate > 0 { movie.audioSession.pause(); playing = false }
+                        else { movie.audioSession.play(); playing = true }
                     } label: {
                         Image(systemName: playing ? "pause.fill" : "play.fill")
                             .font(.system(size: 32)).frame(width: 64, height: 64)

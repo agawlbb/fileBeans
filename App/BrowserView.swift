@@ -504,28 +504,45 @@ final class Movie: ObservableObject, Identifiable {
     let player: AVPlayer
     let isAudio: Bool
     let metadataSource: MediaMetadataSource?
+    let audioSession: AudioPlaybackSession
+    weak var audioQueue: FolderViewerCache?
+    var nextAudio: (() -> Void)?
     @Published private(set) var metadata = MediaMetadata()
     @Published private(set) var playbackError: NSError?
     private var playbackObservers: [NSKeyValueObservation] = []
     private var metadataTask: Task<Void, Never>?
 
-    init(name: String, stream: MediaStream, player: AVPlayer = AVPlayer(), isAudio: Bool? = nil, metadataSource: MediaMetadataSource? = nil) {
+    init(name: String, stream: MediaStream, player: AVPlayer = AVPlayer(), isAudio: Bool? = nil, metadataSource: MediaMetadataSource? = nil,
+         audioSession: AudioPlaybackSession? = nil) {
         self.name = name; self.stream = stream; self.player = player
         self.isAudio = isAudio ?? BrowserMedia.isAudio(name: name)
         self.metadataSource = metadataSource
+        self.audioSession = audioSession ?? .shared
         if let metadataSource, let cached = MediaMetadataCache.shared.cached(metadataSource.key) { metadata = cached }
     }
 
     func playIfNeeded() async throws {
         loadMetadataIfNeeded()
-        guard player.currentItem == nil else { return }
-        try await stream.play(on: player)
+        do {
+            if isAudio { try audioSession.begin(self) }
+            guard player.currentItem == nil else { return }
+            try await stream.play(on: player)
+        }
+        catch {
+            if !Task.isCancelled { playbackError = error as NSError }
+            if isAudio { audioSession.end(self); audioSession.finishTransition() }
+            throw error
+        }
         guard let item = player.currentItem else { return }
         let changed: () -> Void = { [weak self, weak item] in
             Task { @MainActor in
                 guard let self, let item, self.player.currentItem === item else { return }
-                if item.status == .failed { self.playbackError = item.error as NSError? ?? NSError(domain: "fileBeans.Playback", code: 1) }
+                if item.status == .failed {
+                    self.playbackError = item.error as NSError? ?? NSError(domain: "fileBeans.Playback", code: 1)
+                    if self.isAudio { self.audioSession.end(self); self.audioSession.finishTransition() }
+                }
                 self.resumeBufferedPlayback()
+                if self.isAudio { self.audioSession.update(self) }
             }
         }
         playbackObservers = [
@@ -545,6 +562,9 @@ final class Movie: ObservableObject, Identifiable {
         player.pause()
         player.replaceCurrentItem(with: nil)
         stream.cancel()
+        nextAudio = nil
+        if isAudio { audioSession.end(self) }
+        audioQueue = nil
     }
 
     private func loadMetadataIfNeeded() {
@@ -557,6 +577,7 @@ final class Movie: ObservableObject, Identifiable {
                 else { value = try await MediaMetadataLoader.load(stream: stream) }
                 try Task.checkCancellation()
                 metadata = value
+                audioSession.update(self)
             } catch { /* Missing tags never prevent playback. */ }
         }
     }
@@ -586,7 +607,8 @@ struct MovieView: View {
             .background(Color.black.ignoresSafeArea())
             .ignoresSafeArea(.container, edges: fullScreen ? .all : [])
             .task {
-                do { try await movie.playIfNeeded() }
+                // Audio is started by the cache, including background transitions.
+                do { if !movie.isAudio { try await movie.playIfNeeded() } }
                 catch {
                     guard !Task.isCancelled else { return }
                     failureDetails = PlaybackDiagnostics.summary(error: error as NSError)
@@ -598,7 +620,10 @@ struct MovieView: View {
                 showFailure(item, error: notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? NSError)
             }
             .onReceive(movie.$playbackError) { error in
-                if let error, let item = player.currentItem { showFailure(item, error: error) }
+                if let error {
+                    if let item = player.currentItem { showFailure(item, error: error) }
+                    else { failureDetails = PlaybackDiagnostics.summary(error: error); self.error = true }
+                }
             }
             .alert("Unable to Play", isPresented: $error) { Button("OK") { dismiss() } } message: {
                 Text("Playback failed.\n\n\(failureDetails)")

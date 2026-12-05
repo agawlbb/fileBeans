@@ -1,3 +1,30 @@
+## Locked-screen and background music — December 5, 2026
+
+Audio uses the playback audio-session category, the app's audio background mode,
+and AVPlayer's continues-if-possible policy. Now Playing publishes title, artist,
+album, artwork, elapsed time, duration and rate; lock-screen/Control Center play,
+pause, seek and Next operate the same player and music queue as the app.
+
+The folder cache starts audio and handles completion directly, independently of
+SwiftUI rendering. System-audio ownership retains the active queue while the app
+is backgrounded. A bounded system background task covers the next-song loading
+gap, expires safely with a retryable playback error, and ends when playback starts
+or is stopped. Foreground browsing sockets remain independent of HTTP media reads.
+Done, explicit protection changes and playback failures stop/release the appropriate
+player and clear its system metadata. Headphone removal pauses; interruption resume
+honors system permission and the user's playback intent, including manual pause.
+
+Four new unit regressions cover the background capability, metadata publication,
+play/pause/seek/Next actions, interruptions, headphone removal, cache-driven music
+advancement without a view, stale completions, final-song stopping and protection
+cleanup. Static validation passes for 98 Swift files. The first title-only build
+66 was signed but never uploaded; its validation was cancelled when the requested
+release was paused to add background audio, and both obsolete artifacts were removed.
+Apple validation and a replacement signed build for the combined release are pending.
+Physical-device acceptance must lock the phone and switch apps during streamed
+filesystem/Drive music, cross song boundaries, use system controls, disconnect
+headphones, exercise a call interruption, and return to the current song in the viewer.
+
 ## Music titles in folder listings — December 5, 2026
 
 Filesystem and Drive list/grid entries now show the embedded song title and
