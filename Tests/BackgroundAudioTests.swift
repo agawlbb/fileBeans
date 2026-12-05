@@ -170,6 +170,7 @@ final class BackgroundAudioTests: XCTestCase {
         // The media engine must reach the end naturally; no synthetic end notification.
         try await waitUntil { cache.selectedID == "second" && session.movie === second && session.player.currentTime().seconds > 0.1 }
         XCTAssertTrue(second.player === nativePlayer)
+        XCTAssertEqual(session.nativeAdvanceCount, 1, "Natural completion must use the native queue handoff")
         XCTAssertGreaterThan(session.player.rate, 0)
         XCTAssertEqual(session.player.items().count, 1)
         session.pause()

@@ -13,6 +13,10 @@ final class AudioPlaybackSession {
     #if DEBUG
     private(set) var nativeAdvanceCount = 0
     private(set) var secondAdvanceUptime: TimeInterval?
+    private(set) var backgroundEnteredUptime: TimeInterval?
+    private(set) var backgroundAdvanceCount = 0
+    private(set) var secondBackgroundAdvanceUptime: TimeInterval?
+    private var isInBackground = false
     #endif
     private var queueOwner: FolderViewerCache?
     private(set) var nowPlaying: [String: Any] = [:]
@@ -41,6 +45,21 @@ final class AudioPlaybackSession {
                 MainActor.assumeIsolated { self?.receive(note) }
             })
         }
+        #if DEBUG
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willEnterForegroundNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.isInBackground = name == UIApplication.didEnterBackgroundNotification
+                    if self.isInBackground {
+                        self.backgroundEnteredUptime = ProcessInfo.processInfo.systemUptime
+                        self.backgroundAdvanceCount = 0
+                        self.secondBackgroundAdvanceUptime = nil
+                    }
+                }
+            })
+        }
+        #endif
     }
 
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
@@ -128,6 +147,10 @@ final class AudioPlaybackSession {
         #if DEBUG
         nativeAdvanceCount += 1
         if nativeAdvanceCount == 2 { secondAdvanceUptime = ProcessInfo.processInfo.systemUptime }
+        if isInBackground {
+            backgroundAdvanceCount += 1
+            if backgroundAdvanceCount == 2 { secondBackgroundAdvanceUptime = ProcessInfo.processInfo.systemUptime }
+        }
         #endif
         queueOwner?.audioDidAdvance(to: next)
         update(next)

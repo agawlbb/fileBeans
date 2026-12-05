@@ -17,9 +17,11 @@ The unit regression now uses the native queue and checks queued-item retention
 and stale callbacks. A new unit test reaches actual media ends on the same player,
 including the final pause. A new UI test streams four 12-second synthetic audio
 items through authenticated range requests, switches to Settings for 25 seconds, and
-confirms the app remains backgrounded. A monotonic timestamp must place the second
-native handoff before the test requests foregrounding, with active third- or
-fourth-track playback after returning. It does not synthesize end
+confirms Settings remains foregrounded. Debug lifecycle observations must record
+the app entering background and two native handoffs before its next foreground
+notification. Monotonic timestamps must place both after background entry and
+before the test requests foregrounding; returning must show the third or fourth
+song (the last song may already have finished). It does not synthesize end
 notifications. The committed AAC fixture is 99,568 bytes; its generator enforced
 a 128 KiB ceiling and FFprobe verifies audio-only/12-second content.
 

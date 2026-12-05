@@ -1,6 +1,7 @@
 #if DEBUG
 import SwiftUI
 import AVFoundation
+import Combine
 
 struct BackgroundAudioFixture: View {
     @State private var viewer: FolderViewerSession?
@@ -52,7 +53,7 @@ struct BackgroundAudioProbe: View {
             .allowsHitTesting(false)
             .onReceive(clock) { _ in
                 let session = AudioPlaybackSession.shared
-                status = "name=\(session.movie?.name ?? "none");rate=\(session.player.rate);time=\(session.player.currentTime().seconds);queued=\(session.player.items().count);advances=\(session.nativeAdvanceCount);second=\(session.secondAdvanceUptime ?? 0)"
+                status = "name=\(session.movie?.name ?? "none");rate=\(session.player.rate);time=\(session.player.currentTime().seconds);queued=\(session.player.items().count);advances=\(session.nativeAdvanceCount);entered=\(session.backgroundEnteredUptime ?? 0);backgroundAdvances=\(session.backgroundAdvanceCount);secondBackground=\(session.secondBackgroundAdvanceUptime ?? 0)"
             }
     }
 }
