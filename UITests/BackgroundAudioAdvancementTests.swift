@@ -17,7 +17,10 @@ final class BackgroundAudioAdvancementTests: XCTestCase {
                 (Int(self.value("queued", in: status) ?? "0") ?? 0) >= 2
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [started], timeout: 15), .completed, probe.label)
-        XCUIDevice.shared.press(.home)
+        // Explicit app activation is reliable even when the simulator ignores Home.
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.activate()
+        XCTAssertEqual(settings.state, .runningForeground)
         let backgrounded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let state = app.state
             return state == .runningBackground || state == .runningBackgroundSuspended

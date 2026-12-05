@@ -16,7 +16,7 @@ last item pauses and remains available for replay. Videos keep their own players
 The unit regression now uses the native queue and checks queued-item retention
 and stale callbacks. A new unit test reaches actual media ends on the same player,
 including the final pause. A new UI test streams four 12-second synthetic audio
-items through authenticated range requests, presses Home for 25 seconds, and
+items through authenticated range requests, switches to Settings for 25 seconds, and
 confirms the app remains backgrounded. A monotonic timestamp must place the second
 native handoff before the test requests foregrounding, with active third- or
 fourth-track playback after returning. It does not synthesize end
@@ -25,7 +25,7 @@ a 128 KiB ceiling and FFprobe verifies audio-only/12-second content.
 
 Static syntax/project/isolation validation passes for 100 Swift files. Apple
 validation and the correction's release are pending. Physical lock-screen and
-live-provider acceptance remain necessary; the Home-screen test exercises actual
+live-provider acceptance remain necessary; the app-switching test exercises actual
 simulator backgrounding rather than claiming a physical locked-device result.
 
 ## Locked-screen and background music — December 5, 2026
