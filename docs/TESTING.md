@@ -25,10 +25,20 @@ song (the last song may already have finished). It does not synthesize end
 notifications. The committed AAC fixture is 99,568 bytes; its generator enforced
 a 128 KiB ceiling and FFprobe verifies audio-only/12-second content.
 
-Static syntax/project/isolation validation passes for 100 Swift files. Apple
-validation and the correction's release are pending. Physical lock-screen and
-live-provider acceptance remain necessary; the app-switching test exercises actual
-simulator backgrounding rather than claiming a physical locked-device result.
+Static syntax/project/isolation validation passes for 100 Swift files.
+[Apple validation 47576022329](https://github.com/agawlbb/fileBeans/actions/runs/47576022329)
+passes 214 distinct unit and six UI tests. All six background unit tests and the
+new scene-lifecycle UI test pass on their first executions. The existing HEVC
+seek test timed out once and passed its configured retry (215 unit executions).
+Earlier UI attempts exposed unreliable XCTest foreground-state reporting and
+launch/snapshot failures; the final regression requires real UIScene background
+entry and two native handoffs before foregrounding, without synthetic notifications.
+Signed build/upload pass; TestFlight 0.1.0 (67) is VALID / IN_BETA_TESTING and
+independently listed in the existing Joe internal group. All twelve task-run
+artifact lists are empty after review/delivery; no local package or raw logs
+were staged. Physical lock-screen
+and live-provider acceptance remain manual; the app-switching test verifies
+simulator backgrounding without claiming a physical locked-device result.
 
 ## Locked-screen and background music — December 5, 2026
 

@@ -1,3 +1,48 @@
+## Native background song transitions — TestFlight 67, December 5, 2026
+
+Finished and verified. Released **0.1.0 (67)** from
+`2524e2a5ff8e5fad917ac640797ea4462f4c0038`, tag `testflight/0.1.0-67`.
+Build 66 stopped one player and started another after each song. Audio now uses
+one AVQueuePlayer with the next music file prepared before the current song ends.
+Native item changes update folder selection and Now Playing while retaining the
+audio session, remote controls and range-loader owners. Lookahead skips non-music
+entries and survives cache trimming; the final song pauses without wrapping.
+No server deployment was needed.
+
+[Apple validation 47576022329](https://github.com/agawlbb/fileBeans/actions/runs/47576022329)
+passes 214 distinct unit and six UI tests. The six background unit regressions
+and new app-switching UI test pass on their first executions. The existing HEVC
+seek test timed out once and passed its configured retry (215 unit executions).
+The UI test activates Settings, records actual UIScene background entry, requires
+two native handoffs before foregrounding, and verifies the current song on return.
+It uses real media endings and authenticated range requests. Earlier UI attempts
+exposed unreliable XCTest application-state reporting and launch/snapshot failures;
+the final test uses scene events and monotonic timestamps instead. Static
+syntax/project/isolation validation passes for 100 Swift files.
+
+[Signed build 47576025771](https://github.com/agawlbb/fileBeans/actions/runs/47576025771)
+and [upload 47577505082](https://github.com/agawlbb/fileBeans/actions/runs/47577505082)
+passed on standard `xcode-27` runners. Upload reused the signed IPA without
+rebuilding. Bounded in-memory verification matched GitHub artifact digest
+`dd9780555078dc3ff94d64914afa611712155a9c740098765b921ca631317e25`,
+IPA SHA-256 `abb021b15cf2d28a8f3a69a8c4ed6834b7704dab0ae1bd8ac8dae1d6e848609a`,
+version/build, app/extension identities and audio background mode. The IPA was
+4,934,141 bytes; no local package was written.
+
+Apple build `17396f32-346c-463f-afc4-ad6bef9d0627` is **VALID /
+IN_BETA_TESTING**, not expired, with automatic notifications enabled. Independent
+read-back lists build 67 in the unchanged Joe internal group. No audience or
+App Store submission was changed. Physical locked-phone playback and live
+filesystem/Drive acceptance remain manual; actual simulator app-switching is
+the verified background runtime evidence.
+
+Signing cleanup passed for the final build/upload and cancelled intermediate
+signing job. Reviewed simulator artifact `15956562474`, delivered signed artifact
+`15955849352`, and all superseded/reviewed task artifacts are deleted. All twelve
+task-run artifact lists are empty. No local IPA/archive, raw reports or scratch
+was staged; the synthetic AAC fixture remains committed test source. VM disk
+has 94 GiB free. No task artifact, server deployment or app build remains pending.
+
 ## Folder music labels and background playback — TestFlight 66, December 5, 2026
 
 Finished and verified. Released **0.1.0 (66)** from
