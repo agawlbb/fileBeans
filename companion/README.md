@@ -164,6 +164,15 @@ parallelism, transfer checksums, ordinary source-change checks, retries and
 partial files. No per-file database manifest, prefix hashing or forced fsync loop
 is added by FileBeans.
 
+Jobs authorized by native Google sign-in use the job-scoped Drive worker. Drive
+downloads keep one HTTP stream open per file and resume from the staged length,
+verifying the existing prefix and the final checksum. A VPS selection downloads
+up to four files concurrently with fixed 256 KiB buffers and approximately
+one-second progress checkpoints. Source versions are checked before and after
+each stream, and the complete selection is verified before no-overwrite
+publication. Cancellation stops all active streams and removes unpublished
+staging. Pi downloads remain serial under their existing pacing/pressure limits.
+
 `rclone copy` / `copyto` run only inside a job's unpublished staging directory.
 Drive files use rclone's ID-based `backend copyid` operation. Existing final
 selections are never overwritten. Retry retains staging and lets rclone compare

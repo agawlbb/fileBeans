@@ -537,42 +537,48 @@ func (s *Service) copyPeerLocal(ctx context.Context, j *Job) error {
 		if _, er := root.Lstat(target); !errors.Is(er, os.ErrNotExist) {
 			return ErrConflict
 		}
-		for _, f := range p.Files {
-			rel, e := filepath.Rel(strings.Split(f.To, "/")[0], f.To)
-			if e != nil || rel == ".." || strings.HasPrefix(rel, "../") {
-				return ErrUnsafe
-			}
-			to := filepath.Join(staged, rel)
-			if e = safe(root, to); e != nil {
+		if p.Item.Source == "drive" {
+			if e = s.copyDriveSelectionLocal(ctx, j, root, staged, p.Files); e != nil {
 				return e
 			}
-			j.Current = f.To
-			if e = s.checkpoint(j); e != nil {
-				return e
-			}
-			if f.Directory {
-				j.ItemsDone++
-				if e = mkdir(root, to); e != nil {
+		} else {
+			for _, f := range p.Files {
+				rel, e := filepath.Rel(strings.Split(f.To, "/")[0], f.To)
+				if e != nil || rel == ".." || strings.HasPrefix(rel, "../") {
+					return ErrUnsafe
+				}
+				to := filepath.Join(staged, rel)
+				if e = safe(root, to); e != nil {
 					return e
 				}
-				continue
+				j.Current = f.To
+				if e = s.checkpoint(j); e != nil {
+					return e
+				}
+				if f.Directory {
+					j.ItemsDone++
+					if e = mkdir(root, to); e != nil {
+						return e
+					}
+					continue
+				}
+				if e = mkdir(root, filepath.Dir(to)); e != nil {
+					return e
+				}
+				file, e := root.OpenFile(to, os.O_CREATE|os.O_RDWR, 0600)
+				if e != nil {
+					return e
+				}
+				e = s.copyPeerFile(ctx, j, file, f)
+				closeErr := file.Close()
+				if e != nil {
+					return e
+				}
+				if closeErr != nil {
+					return closeErr
+				}
+				j.ItemsDone++
 			}
-			if e = mkdir(root, filepath.Dir(to)); e != nil {
-				return e
-			}
-			file, e := root.OpenFile(to, os.O_CREATE|os.O_RDWR, 0600)
-			if e != nil {
-				return e
-			}
-			e = s.copyPeerFile(ctx, j, file, f)
-			closeErr := file.Close()
-			if e != nil {
-				return e
-			}
-			if closeErr != nil {
-				return closeErr
-			}
-			j.ItemsDone++
 		}
 		current, e := s.peerSnapshot(ctx, p.Item)
 		if e != nil {
