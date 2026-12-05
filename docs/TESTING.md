@@ -15,10 +15,11 @@ last item pauses and remains available for replay. Videos keep their own players
 
 The unit regression now uses the native queue and checks queued-item retention
 and stale callbacks. A new unit test reaches actual media ends on the same player,
-including the final pause. A new UI test streams three 12-second synthetic audio
+including the final pause. A new UI test streams four 12-second synthetic audio
 items through authenticated range requests, presses Home for 25 seconds, and
-requires two natural handoffs recorded while the application state is background,
-plus active third-track playback after foregrounding. It does not synthesize end
+confirms the app remains backgrounded. A monotonic timestamp must place the second
+native handoff before the test requests foregrounding, with active third- or
+fourth-track playback after returning. It does not synthesize end
 notifications. The committed AAC fixture is 99,568 bytes; its generator enforced
 a 128 KiB ceiling and FFprobe verifies audio-only/12-second content.
 
