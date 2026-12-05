@@ -11,7 +11,8 @@ final class AudioPlaybackSession {
     private var queuedMovies: [ObjectIdentifier: Movie] = [:]
     private var currentItemObserver: NSKeyValueObservation?
     #if DEBUG
-    private(set) var backgroundAdvanceCount = 0
+    private(set) var nativeAdvanceCount = 0
+    private(set) var secondAdvanceUptime: TimeInterval?
     #endif
     private var queueOwner: FolderViewerCache?
     private(set) var nowPlaying: [String: Any] = [:]
@@ -125,7 +126,8 @@ final class AudioPlaybackSession {
         previous?.stop()
         next.observePlayback()
         #if DEBUG
-        if UIApplication.shared.applicationState == .background { backgroundAdvanceCount += 1 }
+        nativeAdvanceCount += 1
+        if nativeAdvanceCount == 2 { secondAdvanceUptime = ProcessInfo.processInfo.systemUptime }
         #endif
         queueOwner?.audioDidAdvance(to: next)
         update(next)

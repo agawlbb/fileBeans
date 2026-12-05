@@ -548,8 +548,10 @@ final class Movie: ObservableObject, Identifiable {
         if let preparedAudioItem { return preparedAudioItem }
         guard let item = originalPlayer.currentItem else { return nil }
         originalPlayer.pause(); originalPlayer.replaceCurrentItem(with: nil)
-        preparedAudioItem = item
-        return item
+        // A previously attached item may remain cancelled after detachment.
+        let prepared = AVPlayerItem(asset: item.asset)
+        preparedAudioItem = prepared
+        return prepared
     }
 
     func prepareAudioItem() async throws -> AVPlayerItem {

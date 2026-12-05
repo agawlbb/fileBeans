@@ -10,7 +10,7 @@ struct BackgroundAudioFixture: View {
             configuration.protocolClasses = [BackgroundFixtureProtocol.self]
             let client = FilesystemClient(connection: Connection(name: "Fixture", url: URL(string: "https://audio-fixture.invalid")!),
                                           token: "synthetic-token", configuration: configuration)
-            let files = ["first.m4a", "second.m4a", "third.m4a"].map { name in
+            let files = ["first.m4a", "second.m4a", "third.m4a", "fourth.m4a"].map { name in
                 FolderViewerFile(id: name, name: name, media: true, audio: true) {
                     let request = try await client.streamRequest(source: "disk", path: "/" + name)
                     return .movie(Movie(name: name, stream: MediaStream(client: client, request: request, name: name), isAudio: true))
@@ -52,7 +52,7 @@ struct BackgroundAudioProbe: View {
             .allowsHitTesting(false)
             .onReceive(clock) { _ in
                 let session = AudioPlaybackSession.shared
-                status = "name=\(session.movie?.name ?? "none");rate=\(session.player.rate);time=\(session.player.currentTime().seconds);queued=\(session.player.items().count);background=\(session.backgroundAdvanceCount)"
+                status = "name=\(session.movie?.name ?? "none");rate=\(session.player.rate);time=\(session.player.currentTime().seconds);queued=\(session.player.items().count);advances=\(session.nativeAdvanceCount);second=\(session.secondAdvanceUptime ?? 0)"
             }
     }
 }

@@ -44,12 +44,12 @@ final class BackgroundAudioTests: XCTestCase {
                      isAudio: true, audioSession: session)
     }
 
-    private func waitUntil(_ condition: () -> Bool) async throws {
+    private func waitUntil(file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool) async throws {
         for _ in 0..<1000 {
             if condition() { return }
             try await Task.sleep(for: .milliseconds(10))
         }
-        XCTFail("Audio state did not settle")
+        XCTFail("Audio state did not settle", file: file, line: line)
         throw URLError(.timedOut)
     }
 
@@ -163,7 +163,7 @@ final class BackgroundAudioTests: XCTestCase {
         let nativePlayer = first.player
         session.pause()
         let duration = try XCTUnwrap(first.player.currentItem).duration.seconds
-        session.seek(to: duration - 0.4)
+        session.player.seek(to: CMTime(seconds: duration - 0.4, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         try await waitUntil { abs(session.player.currentTime().seconds - (duration - 0.4)) < 0.2 }
         session.play()
         // The media engine must reach the end naturally; no synthetic end notification.
@@ -173,7 +173,7 @@ final class BackgroundAudioTests: XCTestCase {
         XCTAssertEqual(session.player.items().count, 1)
         session.pause()
         let lastDuration = try XCTUnwrap(second.player.currentItem).duration.seconds
-        session.seek(to: lastDuration - 0.4)
+        session.player.seek(to: CMTime(seconds: lastDuration - 0.4, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         try await waitUntil { abs(session.player.currentTime().seconds - (lastDuration - 0.4)) < 0.2 }
         session.play()
         try await waitUntil { session.player.rate == 0 && session.player.currentTime().seconds >= lastDuration - 0.1 }

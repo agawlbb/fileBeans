@@ -17,13 +17,19 @@ final class BackgroundAudioAdvancementTests: XCTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [started], timeout: 15), .completed, probe.label)
         XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
         Thread.sleep(forTimeInterval: 25)
+        XCTAssertEqual(app.state, .runningBackground)
+        let foregroundRequested = ProcessInfo.processInfo.systemUptime
         app.activate()
         XCTAssertTrue(probe.waitForExistence(timeout: 10))
         let advanced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.value("name", in: probe) == "third.m4a" &&
-                (Int(self.value("background", in: probe) ?? "0") ?? 0) >= 2 &&
-                (Double(self.value("rate", in: probe) ?? "0") ?? 0) > 0
+            ["third.m4a", "fourth.m4a"].contains(self.value("name", in: probe) ?? "") &&
+                (Int(self.value("advances", in: probe) ?? "0") ?? 0) >= 2 &&
+                (Double(self.value("second", in: probe) ?? "0") ?? 0) > 0 &&
+                (Double(self.value("second", in: probe) ?? "0") ?? 0) < foregroundRequested &&
+                (Double(self.value("rate", in: probe) ?? "0") ?? 0) > 0 &&
+                (Double(self.value("time", in: probe) ?? "0") ?? 0) > 0.3
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [advanced], timeout: 5), .completed, probe.label)
         app.buttons["Done"].tap()
