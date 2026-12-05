@@ -1,3 +1,32 @@
+## Native background song transitions — December 5, 2026
+
+Build 66's handoff stopped one player and created another after an end callback.
+Its earlier regression posted that callback manually and did not actually move
+the app to the background, so it did not verify the reported locked/background
+transition failure. The corrected audio session uses one AVQueuePlayer and
+prepares/inserts the next music item while the current song is still playing.
+Native current-item changes update folder selection and Now Playing without
+stopping the player, deactivating audio or rebuilding remote controls.
+
+Queue entries retain their Movie/resource-loader owners. Lookahead follows the
+music order across non-music entries and survives a cache memory trim. Manual
+navigation, explicit protection changes and Done remove queued work safely; the
+last item pauses and remains available for replay. Videos keep their own players.
+
+The unit regression now uses the native queue and checks queued-item retention
+and stale callbacks. A new unit test reaches actual media ends on the same player,
+including the final pause. A new UI test streams three 12-second synthetic audio
+items through authenticated range requests, presses Home for 25 seconds, and
+requires two natural handoffs recorded while the application state is background,
+plus active third-track playback after foregrounding. It does not synthesize end
+notifications. The committed AAC fixture is 99,568 bytes; its generator enforced
+a 128 KiB ceiling and FFprobe verifies audio-only/12-second content.
+
+Static syntax/project/isolation validation passes for 100 Swift files. Apple
+validation and the correction's release are pending. Physical lock-screen and
+live-provider acceptance remain necessary; the Home-screen test exercises actual
+simulator backgrounding rather than claiming a physical locked-device result.
+
 ## Locked-screen and background music — December 5, 2026
 
 Audio uses the playback audio-session category, the app's audio background mode,

@@ -51,6 +51,8 @@ final class FolderViewerCache: ObservableObject {
     @Published private(set) var selectedID: String?
     private var playbackTask: Task<Void, Never>?
     private var playbackID = UUID()
+    private var nextAudioTask: Task<Void, Never>?
+    private var nextAudioTaskID = UUID()
     private var transitionSession: AudioPlaybackSession?
     private var observers: [NSObjectProtocol] = []
 
@@ -68,18 +70,20 @@ final class FolderViewerCache: ObservableObject {
 
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
 
-    func select(_ id: String) {
+    func select(_ id: String, preservingAudio: Bool = false) {
         guard let index = files.firstIndex(where: { $0.id == id }) else { clear(); return }
-        if selectedID != id, let selectedID, let content = contents[selectedID], case .movie(let movie) = content {
+        if !preservingAudio, selectedID != id, let selectedID, let content = contents[selectedID], case .movie(let movie) = content {
             movie.stop()
         }
         playbackTask?.cancel(); playbackTask = nil; playbackID = UUID()
+        nextAudioTask?.cancel(); nextAudioTask = nil; nextAudioTaskID = UUID()
         if !files[index].isAudio { transitionSession?.finishTransition(); transitionSession = nil }
         selectedID = id
         wanted = [id]
         for neighbor in [index - 1, index + 1] where files.indices.contains(neighbor) && files[neighbor].canPrefetch {
             wanted.insert(files[neighbor].id)
         }
+        if let next = nextAudioID() { wanted.insert(next) }
         evict()
         // Speculative failures do not prevent a fresh foreground attempt.
         errors.removeValue(forKey: id)
@@ -91,11 +95,13 @@ final class FolderViewerCache: ObservableObject {
 
     func trimToSelected() {
         wanted = Set(selectedID.map { [$0] } ?? [])
+        if let next = nextAudioID() { wanted.insert(next) }
         evict()
     }
 
     func clear() {
         playbackTask?.cancel(); playbackTask = nil; playbackID = UUID()
+        nextAudioTask?.cancel(); nextAudioTask = nil; nextAudioTaskID = UUID()
         selectedID = nil; wanted = []; evict()
         transitionSession?.finishTransition(); transitionSession = nil
     }
@@ -108,11 +114,13 @@ final class FolderViewerCache: ObservableObject {
     private func completed(_ item: AVPlayerItem) {
         guard let id = selectedID, let content = contents[id], case .movie(let movie) = content,
               FolderViewerSession(files: files, selected: id).nextMusicFile(after: id, completed: item, movie: movie) != nil else { return }
+        if movie.audioSession.hasPreparedSuccessor(after: item) { return }
         advanceAudio()
     }
 
     private func advanceAudio() {
         guard let next = nextAudioID(), let id = selectedID, let content = contents[id], case .movie(let movie) = content else { return }
+        if movie.audioSession.advancePrepared() { return }
         transitionSession = movie.audioSession
         movie.audioSession.beginTransition { [weak self] in
             guard let self, let selectedID = self.selectedID else { return }
@@ -130,14 +138,42 @@ final class FolderViewerCache: ObservableObject {
               let content = contents[id], case .movie(let movie) = content, movie.isAudio else { return }
         movie.audioQueue = self
         if nextAudioID() != nil { movie.nextAudio = { [weak self] in self?.advanceAudio() } }
+        else { movie.nextAudio = nil }
         let run = UUID(); playbackID = run
         playbackTask = Task { @MainActor [weak self] in
-            do { try await movie.playIfNeeded() }
+            do {
+                try await movie.playIfNeeded()
+                if let self, !Task.isCancelled, self.selectedID == id { self.prepareNextAudio() }
+            }
             catch {
                 if !Task.isCancelled, let self, self.selectedID == id { self.errors[id] = error.localizedDescription }
             }
             guard let self, self.playbackID == run else { return }
             self.playbackTask = nil
+        }
+    }
+
+    /// Called by the native queue, including while SwiftUI is inactive.
+    func audioDidAdvance(to movie: Movie) {
+        guard let entry = contents.first(where: { _, content in
+            if case .movie(let candidate) = content { return candidate === movie }
+            return false
+        }) else { return }
+        select(entry.key, preservingAudio: true)
+    }
+
+    private func prepareNextAudio() {
+        guard nextAudioTask == nil, let id = selectedID, let next = nextAudioID(),
+              let currentContent = contents[id], case .movie(let current) = currentContent,
+              current.audioSession.movie === current,
+              let nextContent = contents[next], case .movie(let following) = nextContent else { return }
+        following.audioQueue = self
+        let run = UUID(); nextAudioTaskID = run
+        nextAudioTask = Task { @MainActor [weak self] in
+            do { try await current.audioSession.prepareNext(following, after: current) }
+            catch { /* Foreground selection can retry an unavailable neighbor. */ }
+            guard let self, self.nextAudioTaskID == run else { return }
+            self.nextAudioTask = nil
         }
     }
 
@@ -174,6 +210,7 @@ final class FolderViewerCache: ObservableObject {
                 self.tasks.removeValue(forKey: file.id)
                 self.contents[file.id] = loaded
                 if self.selectedID == file.id { self.playSelectedAudio(); self.warmNeighbors() }
+                else { self.prepareNextAudio() }
             } catch {
                 guard let self, !Task.isCancelled else { return }
                 self.tasks.removeValue(forKey: file.id)

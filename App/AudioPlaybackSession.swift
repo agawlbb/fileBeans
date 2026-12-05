@@ -7,6 +7,12 @@ import UIKit
 final class AudioPlaybackSession {
     static let shared = AudioPlaybackSession()
     private(set) var movie: Movie?
+    let player = AVQueuePlayer()
+    private var queuedMovies: [ObjectIdentifier: Movie] = [:]
+    private var currentItemObserver: NSKeyValueObservation?
+    #if DEBUG
+    private(set) var backgroundAdvanceCount = 0
+    #endif
     private var queueOwner: FolderViewerCache?
     private(set) var nowPlaying: [String: Any] = [:]
     private let usesSystemAudio: Bool
@@ -23,6 +29,12 @@ final class AudioPlaybackSession {
 
     init(usesSystemAudio: Bool = true) {
         self.usesSystemAudio = usesSystemAudio
+        player.actionAtItemEnd = .pause
+        player.automaticallyWaitsToMinimizeStalling = false
+        player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+        currentItemObserver = player.observe(\.currentItem, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in self?.currentItemChanged() }
+        }
         for name in [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification, .fileBeansProtectionChanged] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 MainActor.assumeIsolated { self?.receive(note) }
@@ -44,9 +56,9 @@ final class AudioPlaybackSession {
         self.movie = movie
         queueOwner = movie.audioQueue
         intendsPlayback = true
-        movie.player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+        if let item = movie.takeExistingAudioItem() { insert(item, for: movie) }
         if usesSystemAudio { installCommands() }
-        clock = movie.player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) { [weak self] _ in
+        clock = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self, let movie = self.movie else { return }
                 self.update(movie)
@@ -55,10 +67,76 @@ final class AudioPlaybackSession {
         update(movie)
     }
 
+    func start(_ movie: Movie) async throws {
+        try begin(movie)
+        if player.currentItem == nil {
+            let item = try await movie.prepareAudioItem()
+            try Task.checkCancellation()
+            guard self.movie === movie else { throw CancellationError() }
+            insert(item, for: movie)
+        }
+        movie.observePlayback()
+        if intendsPlayback { player.play() }
+        update(movie)
+    }
+
+    /// Enqueue before the current song ends; the media engine performs the handoff.
+    func prepareNext(_ next: Movie, after current: Movie) async throws {
+        guard movie === current, player.items().count < 2 else { return }
+        let item = try await next.prepareAudioItem()
+        try Task.checkCancellation()
+        guard movie === current, player.currentItem === current.preparedAudioItem, player.items().count < 2 else { return }
+        insert(item, for: next)
+        player.actionAtItemEnd = .advance
+    }
+
+    private func insert(_ item: AVPlayerItem, for movie: Movie) {
+        guard !player.items().contains(where: { $0 === item }), player.canInsert(item, after: player.items().last) else { return }
+        queuedMovies[ObjectIdentifier(item)] = movie
+        player.insert(item, after: player.items().last)
+    }
+
+    func hasPreparedSuccessor(after item: AVPlayerItem) -> Bool {
+        let items = player.items()
+        guard let index = items.firstIndex(where: { $0 === item }) else { return false }
+        return items.indices.contains(index + 1)
+    }
+
+    @discardableResult func advancePrepared() -> Bool {
+        guard player.items().count > 1 else { return false }
+        player.advanceToNextItem()
+        currentItemChanged()
+        return true
+    }
+
+    func removePrepared(_ movie: Movie) {
+        guard self.movie !== movie, let item = movie.preparedAudioItem else { return }
+        queuedMovies.removeValue(forKey: ObjectIdentifier(item))
+        if player.items().contains(where: { $0 === item }) { player.remove(item) }
+        if player.items().count < 2 { player.actionAtItemEnd = .pause }
+    }
+
+    private func currentItemChanged() {
+        guard let item = player.currentItem, let next = queuedMovies[ObjectIdentifier(item)], movie !== next else { return }
+        let previous = movie
+        movie = next
+        queueOwner = next.audioQueue
+        player.actionAtItemEnd = player.items().count > 1 ? .advance : .pause
+        previous?.stop()
+        next.observePlayback()
+        #if DEBUG
+        if UIApplication.shared.applicationState == .background { backgroundAdvanceCount += 1 }
+        #endif
+        queueOwner?.audioDidAdvance(to: next)
+        update(next)
+    }
+
     func end(_ movie: Movie) {
         guard self.movie === movie else { return }
-        if let clock { movie.player.removeTimeObserver(clock) }
+        if let clock { player.removeTimeObserver(clock) }
         clock = nil
+        player.pause(); player.removeAllItems(); queuedMovies.removeAll()
+        player.actionAtItemEnd = .pause
         for (command, token) in commands { command.removeTarget(token); command.isEnabled = false }
         commands.removeAll()
         self.movie = nil
@@ -72,6 +150,7 @@ final class AudioPlaybackSession {
 
     func update(_ movie: Movie) {
         guard self.movie === movie else { return }
+        if player.rate > 0 { intendsPlayback = true }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: movie.metadata.title ?? movie.name,
             MPNowPlayingInfoPropertyPlaybackRate: movie.player.rate,
@@ -126,6 +205,7 @@ final class AudioPlaybackSession {
     }
 
     @discardableResult func next() -> Bool {
+        currentItemChanged()
         guard let next = movie?.nextAudio else { return false }
         next(); return true
     }

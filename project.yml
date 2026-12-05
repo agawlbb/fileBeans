@@ -30,6 +30,9 @@ targets:
       - path: Tests/Fixtures/playback-probe.mp4
         createIntermediateGroups: true
         buildPhase: resources
+      - path: Tests/Fixtures/background-audio.m4a
+        createIntermediateGroups: true
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX)

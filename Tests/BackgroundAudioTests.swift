@@ -120,7 +120,7 @@ final class BackgroundAudioTests: XCTestCase {
         XCTAssertEqual(movie.player.rate, 0, "Disconnecting headphones must pause instead of switching to the speaker")
     }
 
-    func testQueueAdvancesWithoutAViewAndRejectsDuplicateCompletions() async throws {
+    func testNativeQueueRetainsLookaheadAndRejectsDuplicateCompletions() async throws {
         let client = try client(); defer { client.close() }
         let session = AudioPlaybackSession(usesSystemAudio: false)
         let first = try movie("first.m4a", client: client, session: session)
@@ -133,18 +133,52 @@ final class BackgroundAudioTests: XCTestCase {
         let cache = FolderViewerCache(files: files)
         defer { cache.clear() }
         cache.select("first")
-        try await waitUntil { session.movie === first && first.player.currentItem?.status == .readyToPlay }
+        try await waitUntil { session.movie === first && first.player.currentItem?.status == .readyToPlay && session.player.items().count == 2 }
+        cache.trimToSelected()
+        XCTAssertEqual(session.player.items().count, 2, "A memory trim must preserve the queued resource-loader owner")
         let item = try XCTUnwrap(first.player.currentItem)
-        NotificationCenter.default.post(name: .AVPlayerItemDidPlayToEndTime, object: item)
+        session.player.advanceToNextItem()
         try await waitUntil { cache.selectedID == "second" && session.movie === second && second.player.currentItem?.status == .readyToPlay }
         XCTAssertNil(first.player.currentItem)
         NotificationCenter.default.post(name: .AVPlayerItemDidPlayToEndTime, object: item)
         XCTAssertEqual(cache.selectedID, "second")
+        try await waitUntil { session.player.items().count == 2 }
         XCTAssertTrue(session.next(), "The remote Next command must use the same music queue")
         try await waitUntil { cache.selectedID == "last" && session.movie === last && last.player.currentItem?.status == .readyToPlay }
         NotificationCenter.default.post(name: .AVPlayerItemDidPlayToEndTime, object: try XCTUnwrap(last.player.currentItem))
         XCTAssertEqual(cache.selectedID, "last")
         XCTAssertFalse(session.next(), "The final song must stop without wrapping")
+    }
+
+    func testNaturalCompletionKeepsTheSameNativePlayerAcrossSongs() async throws {
+        let client = try client(); defer { client.close() }
+        let session = AudioPlaybackSession(usesSystemAudio: false)
+        let first = try movie("first.m4a", client: client, session: session)
+        let second = try movie("second.m4a", client: client, session: session)
+        let cache = FolderViewerCache(files: [FolderViewerFile(id: "first", name: first.name) { .movie(first) },
+                                             FolderViewerFile(id: "second", name: second.name) { .movie(second) }])
+        defer { cache.clear() }
+        cache.select("first")
+        try await waitUntil { session.movie === first && session.player.items().count == 2 && first.player.currentItem?.status == .readyToPlay }
+        let nativePlayer = first.player
+        session.pause()
+        let duration = try XCTUnwrap(first.player.currentItem).duration.seconds
+        session.seek(to: duration - 0.4)
+        try await waitUntil { abs(session.player.currentTime().seconds - (duration - 0.4)) < 0.2 }
+        session.play()
+        // The media engine must reach the end naturally; no synthetic end notification.
+        try await waitUntil { cache.selectedID == "second" && session.movie === second && session.player.currentTime().seconds > 0.1 }
+        XCTAssertTrue(second.player === nativePlayer)
+        XCTAssertGreaterThan(session.player.rate, 0)
+        XCTAssertEqual(session.player.items().count, 1)
+        session.pause()
+        let lastDuration = try XCTUnwrap(second.player.currentItem).duration.seconds
+        session.seek(to: lastDuration - 0.4)
+        try await waitUntil { abs(session.player.currentTime().seconds - (lastDuration - 0.4)) < 0.2 }
+        session.play()
+        try await waitUntil { session.player.rate == 0 && session.player.currentTime().seconds >= lastDuration - 0.1 }
+        XCTAssertEqual(cache.selectedID, "second")
+        XCTAssertTrue(session.player.currentItem === second.preparedAudioItem, "The final item remains available for replay")
     }
 
     func testProtectionChangeStopsAudioAndClearsNowPlayingWithoutAView() async throws {

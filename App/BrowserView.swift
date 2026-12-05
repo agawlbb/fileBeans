@@ -501,7 +501,9 @@ final class Movie: ObservableObject, Identifiable {
     let id = UUID()
     let name: String
     let stream: MediaStream
-    let player: AVPlayer
+    private let originalPlayer: AVPlayer
+    var player: AVPlayer { isAudio && audioSession.movie === self ? audioSession.player : originalPlayer }
+    private(set) var preparedAudioItem: AVPlayerItem?
     let isAudio: Bool
     let metadataSource: MediaMetadataSource?
     let audioSession: AudioPlaybackSession
@@ -514,7 +516,7 @@ final class Movie: ObservableObject, Identifiable {
 
     init(name: String, stream: MediaStream, player: AVPlayer = AVPlayer(), isAudio: Bool? = nil, metadataSource: MediaMetadataSource? = nil,
          audioSession: AudioPlaybackSession? = nil) {
-        self.name = name; self.stream = stream; self.player = player
+        self.name = name; self.stream = stream; self.originalPlayer = player
         self.isAudio = isAudio ?? BrowserMedia.isAudio(name: name)
         self.metadataSource = metadataSource
         self.audioSession = audioSession ?? .shared
@@ -525,9 +527,11 @@ final class Movie: ObservableObject, Identifiable {
         try Task.checkCancellation()
         loadMetadataIfNeeded()
         do {
-            if isAudio { try audioSession.begin(self) }
-            guard player.currentItem == nil else { return }
-            try await stream.play(on: player)
+            if isAudio { try await audioSession.start(self) }
+            else {
+                guard player.currentItem == nil else { return }
+                try await stream.play(on: player)
+            }
         }
         catch {
             if !Task.isCancelled { playbackError = error as NSError }
@@ -537,6 +541,29 @@ final class Movie: ObservableObject, Identifiable {
             }
             throw error
         }
+        observePlayback()
+    }
+
+    func takeExistingAudioItem() -> AVPlayerItem? {
+        if let preparedAudioItem { return preparedAudioItem }
+        guard let item = originalPlayer.currentItem else { return nil }
+        originalPlayer.pause(); originalPlayer.replaceCurrentItem(with: nil)
+        preparedAudioItem = item
+        return item
+    }
+
+    func prepareAudioItem() async throws -> AVPlayerItem {
+        try Task.checkCancellation()
+        loadMetadataIfNeeded()
+        if let item = takeExistingAudioItem() { return item }
+        let item = try await stream.playerItem()
+        try Task.checkCancellation()
+        preparedAudioItem = item
+        return item
+    }
+
+    func observePlayback() {
+        playbackObservers.removeAll()
         guard let item = player.currentItem else { return }
         let changed: () -> Void = { [weak self, weak item] in
             Task { @MainActor in
@@ -563,11 +590,15 @@ final class Movie: ObservableObject, Identifiable {
         metadata = MediaMetadata()
         playbackObservers.removeAll()
         playbackError = nil
-        player.pause()
-        player.replaceCurrentItem(with: nil)
+        if isAudio {
+            if audioSession.movie === self { audioSession.end(self) }
+            else { audioSession.removePrepared(self) }
+        }
+        originalPlayer.pause()
+        originalPlayer.replaceCurrentItem(with: nil)
+        preparedAudioItem = nil
         stream.cancel()
         nextAudio = nil
-        if isAudio { audioSession.end(self) }
         audioQueue = nil
     }
 
@@ -645,6 +676,8 @@ struct MovieView: View {
             .overlay(alignment: .bottomLeading) {
                 if ProcessInfo.processInfo.arguments.contains("--folder-viewer-video-test") {
                     FolderVideoPlaybackProbe(movie: movie)
+                } else if ProcessInfo.processInfo.arguments.contains("--background-audio-test") {
+                    BackgroundAudioProbe()
                 }
             }
             #endif

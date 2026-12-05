@@ -76,7 +76,7 @@ final class MediaStream: NSObject, @preconcurrency AVAssetResourceLoaderDelegate
         return asset
     }
 
-    func play(on player: AVPlayer) async throws {
+    func playerItem() async throws -> AVPlayerItem {
         let asset = asset()
         let playable = try await withTaskCancellationHandler {
             try await asset.load(.isPlayable)
@@ -85,8 +85,13 @@ final class MediaStream: NSObject, @preconcurrency AVAssetResourceLoaderDelegate
         }
         try Task.checkCancellation()
         guard playable else { throw AVError(.fileFormatNotRecognized) }
+        return AVPlayerItem(asset: asset)
+    }
+
+    func play(on player: AVPlayer) async throws {
+        let item = try await playerItem()
         player.automaticallyWaitsToMinimizeStalling = false
-        player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
+        player.replaceCurrentItem(with: item)
         player.play()
     }
 
