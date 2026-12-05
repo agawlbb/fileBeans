@@ -78,6 +78,19 @@ final class BackgroundAudioTests: XCTestCase {
         XCTAssertTrue(session.nowPlaying.isEmpty)
     }
 
+    func testCancelledPreparationDoesNotActivateAudioOrStartMetadataReads() async throws {
+        let client = try client(); defer { client.close() }
+        let session = AudioPlaybackSession(usesSystemAudio: false)
+        let movie = try movie("song.m4a", client: client, session: session)
+        defer { movie.stop() }
+        let task = Task { @MainActor in try await movie.playIfNeeded() }
+        task.cancel()
+        do { try await task.value; XCTFail("Cancelled playback must not prepare an item") } catch {}
+        XCTAssertNil(session.movie)
+        XCTAssertTrue(session.nowPlaying.isEmpty)
+        XCTAssertEqual(movie.stream.loadingRequestCount, 0)
+    }
+
     func testInterruptionAndHeadphoneRemovalHonorManualPause() async throws {
         let client = try client(); defer { client.close() }
         let session = AudioPlaybackSession(usesSystemAudio: false)

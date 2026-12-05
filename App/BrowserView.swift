@@ -522,6 +522,7 @@ final class Movie: ObservableObject, Identifiable {
     }
 
     func playIfNeeded() async throws {
+        try Task.checkCancellation()
         loadMetadataIfNeeded()
         do {
             if isAudio { try audioSession.begin(self) }
@@ -530,7 +531,10 @@ final class Movie: ObservableObject, Identifiable {
         }
         catch {
             if !Task.isCancelled { playbackError = error as NSError }
-            if isAudio { audioSession.end(self); audioSession.finishTransition() }
+            if isAudio {
+                if audioSession.movie === self { audioSession.end(self); audioSession.finishTransition() }
+                else if !Task.isCancelled, audioSession.movie == nil { audioSession.finishTransition() }
+            }
             throw error
         }
         guard let item = player.currentItem else { return }
