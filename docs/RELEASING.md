@@ -1,3 +1,37 @@
+## Music browsing and playback — TestFlight 65, December 5, 2026
+
+Finished and verified. Released **0.1.0 (65)** from source
+`63c8ea406e6aae17488c4627897a921c0cb8c515`, tag `testflight/0.1.0-65`.
+The app uses album/disc/track order under Name sorting in music-heavy folders,
+prefers embedded audio/video artwork for thumbnails, displays artwork and song
+details during audio playback, and advances to the next music file in the fixed
+display order without wrapping. Both filesystem and Google Drive browsing are
+covered. No server changes or deployment were required.
+
+[Apple validation 47546953765](https://github.com/agawlbb/fileBeans/actions/runs/47546953765)
+passes all 208 unit and four UI tests with zero failures, including the fifteen
+new music regressions. [Signed build 47546955700](https://github.com/agawlbb/fileBeans/actions/runs/47546955700)
+and [upload 47548478753](https://github.com/agawlbb/fileBeans/actions/runs/47548478753)
+passed on standard `xcode-27` runners. The upload reused the retained signed IPA
+without rebuilding. Bounded in-memory verification matched GitHub's artifact
+digest, IPA SHA-256
+`ce30883855457079e6e2f476ae0a2487d63300076fd3463dc310b53dfb303e59`,
+bundle `com.agawlbb.myfiles`, version/build and both embedded extension identities.
+The IPA is 4,770,090 bytes; no local package was written.
+
+Apple build `407c04d3-da06-4b37-bbba-9a3fd6fa4be8` is **VALID /
+IN_BETA_TESTING**, not expired, with automatic notifications enabled. Independent
+read-back confirms build 65 in the existing Joe internal group, whose all-build
+access remains unchanged. No testers, groups or App Store submission were changed.
+Physical-device music playback and live-provider acceptance remain manual; the
+simulator regressions and signed package checks are the verified evidence.
+
+Signing-credential cleanup passed for both signed-build and upload runners.
+Reviewed simulator artifact `15944332801` and signed artifact `15944621023` were
+deleted after verification/delivery; all three run artifact lists are empty.
+Verification used bounded in-memory reads without local staging, IPA copies or
+raw log/report files. No task artifact, deployment or app build remains pending.
+
 ## Native Drive download throughput — deployed December 5, 2026
 
 Finished and verified. Source `2903fd8b3eb1538fc7575b3c781cc29fdeddd512`,

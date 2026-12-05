@@ -29,13 +29,18 @@ The three committed `music-metadata` fixtures contain only synthetic silence,
 black video and a blue cover, totaling 6,452 bytes; FFprobe verifies their tags
 and attached-picture streams.
 
-Static Swift syntax/project/isolation validation passes. Apple compilation and
-the new/existing unit/UI regressions have not run: this VM has no Swift/Apple SDK.
-An explicitly requested app build and Apple validation remain required; no server
-deployment is needed. Device acceptance should cover both providers, mixed folders,
+Static Swift syntax/project/isolation validation passes. Apple validation
+[47546953765](https://github.com/agawlbb/fileBeans/actions/runs/47546953765)
+passes all 208 unit and four UI tests with zero failures, including all fifteen
+new music regressions. Signed build and retained-package upload also pass on the
+standard `xcode-27` runner. TestFlight 0.1.0 (65) is VALID / IN_BETA_TESTING and
+independently listed in the existing Joe internal group. No server deployment
+is needed. Physical-device acceptance remains manual and should cover both providers, mixed folders,
 multiple discs, missing artwork/tags, seeking, paging/full-screen transitions,
-natural completion, network failures and protected-folder locking. No app build,
-deployment, dependency install or disposable scratch was created for this task.
+natural completion, network failures and protected-folder locking. No server
+deployment, dependency install or local disposable scratch was created. Reviewed
+simulator and signed-build artifacts were deleted after delivery; the upload run
+retains no artifacts. See RELEASING.md for source, checksum and delivery evidence.
 
 ## Native Drive streaming — December 5, 2026
 
