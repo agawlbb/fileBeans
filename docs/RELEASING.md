@@ -1,3 +1,50 @@
+## Native Drive download throughput — deployed December 5, 2026
+
+Finished and verified. Source `2903fd8b3eb1538fc7575b3c781cc29fdeddd512`,
+infrastructure pin `3568ea2`, is deployed as `filebeans-api:2903fd8-drive-stream`.
+The API started at `2026-12-05T16:34:23.725994225Z`, with zero restarts/OOM kills.
+Image manifest `sha256:85ee0db883d756bfd1311b352ba3d08c053dbf1b1728912b1e767c9cf84b6841`;
+config `sha256:18f14f1d416af4a3e458ca49da8cd5ac8f5babd108fa14d54f933f9129da1173`.
+The 265,391,104-byte VM archive streamed directly into VPS Docker; its SHA-256
+`19ed82571db82345740fcb00f9bbd1b7fedc2e2ea285de274aa08f66985fb552` matched
+after transfer. Prepared and deployed API/broker/rclone binary hashes also match.
+
+Native-sign-in Drive downloads previously requested metadata and opened/closed
+a download for every 256 KiB, with a database checkpoint per chunk. They now
+keep one download open per file, run up to four files concurrently within a VPS
+selection, and journal progress/rate about once per second. Fixed buffers bound
+payload memory. Staged-prefix hashing, range resume, final checksums, source
+versions before/after streaming, whole-selection verification, no-overwrite
+publication, job-scoped credentials and immediate cancellation remain in place.
+The Pi code path remains serial and paced; its deployed image was not changed.
+
+The complete service suite passes in the exact packaged FFmpeg/rclone runtime
+with network access disabled, 2 GiB/no swap/two CPUs/512 PIDs and bounded disk
+scratch. Its existing process-priority test uses a read-only test-only `ps`
+utility; the production image is unchanged by that fixture. Protection tests,
+focused native-Drive/peer race checks, Go vet and eight supervisor tests pass.
+Regressions cover interrupted-stream resume, completed/empty files, corrupt
+prefixes, truncated bodies, source changes, four-worker admission, periodic
+rate/progress, API cancellation, joined/closed streams, staged cleanup and final
+publication. An 18,400,000-byte fixture used eight download requests and twelve
+journal writes. This is request-count evidence, not a live Google speed benchmark.
+
+Effective Compose changed only the API image pin. Both internal/public HTTPS
+authentication and anonymous denial, source discovery, the canceled original job,
+empty archive queue and existing 2 GiB/no swap/128 PIDs/shares1024/no CPU quota
+passed. All fourteen other container IDs, including the media worker, and both
+reviewed private configuration hashes are unchanged. No database migration,
+Google reconnection, Pi deployment or mobile app build ran. A newly submitted
+Drive copy is needed to measure post-change Google throughput.
+
+Cleanup verified: VM `.build/drive-stream`, `.build/.drive-stream.ext4`, runtime
+and dependency aliases, test container, unused verification image, exports,
+tools and task caches are absent; the loop is detached and the shared builder
+is stopped with its original cache restored. VPS deployment `.next` is absent,
+no image archive was staged, and the unreferenced previous API image was removed.
+VM/VPS free space is 94/34 GiB. No task artifact or deployment/app build remains
+pending; TestFlight remains 0.1.0 (64).
+
 ## Media editing — TestFlight 64 and server rollout, December 3, 2026
 
 Finished and verified. Released **0.1.0 (64)** from `becfedb` on `main`, including

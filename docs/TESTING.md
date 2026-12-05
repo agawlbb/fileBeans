@@ -1,3 +1,17 @@
+## Native Drive streaming — December 5, 2026
+
+`drive_download_test.go` verifies one HTTP stream per file, exact range resume
+after interruption, existing complete/empty files, corrupt staged prefixes,
+truncation, source-version conflicts, bounded parallelism, periodic progress/rate,
+API cancellation of blocked streams, cleanup, checksums and final publication.
+The 18.4 MB folder fixture uses eight download requests and twelve journal writes.
+The full service suite passes in the packaged runtime with network disabled and
+bounded memory/CPU/process/disk resources. Focused Drive/peer races, protection
+tests, Go vet and all eight supervisor tests also pass. Live authentication,
+source discovery, canceled-job preservation and the API-only rollout passed;
+post-change live Google throughput awaits a new copy. See RELEASING.md for image
+identities and exact cleanup.
+
 ## Media editing — December 3, 2026 (deployed and released as TestFlight 64)
 
 The edit suite covers photo rotation/cropping (including odd pixel dimensions),

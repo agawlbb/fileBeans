@@ -155,10 +155,10 @@ The worker reports `preparing` while inventorying/hashing, including after resta
 hash reads check cancellation between buffers. Existing apps display this status
 without an app update.
 
-One queue worker runs jobs serially under the existing database lease. Copies
-whose destination is VPS/Samba use **rclone 1.76.0**, rather than a custom per-file
-copy engine. FileBeans validates the selected roots and final destination, starts
-the tool, records its JSON progress about once per second, and publishes each
+One queue worker runs jobs serially under the existing database lease. Local
+copies and copies using a server-saved Drive login with a VPS/Samba destination
+use **rclone 1.76.0**. FileBeans validates the selected roots and final destination,
+starts the tool, records its JSON progress about once per second, and publishes each
 completed selection with a no-overwrite rename. Rclone handles folder traversal,
 parallelism, transfer checksums, ordinary source-change checks, retries and
 partial files. No per-file database manifest, prefix hashing or forced fsync loop
