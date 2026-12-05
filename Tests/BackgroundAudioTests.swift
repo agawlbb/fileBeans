@@ -163,7 +163,8 @@ final class BackgroundAudioTests: XCTestCase {
         let nativePlayer = first.player
         session.pause()
         let duration = try XCTUnwrap(first.player.currentItem).duration.seconds
-        session.player.seek(to: CMTime(seconds: duration - 0.4, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        let sought = await session.player.seek(to: CMTime(seconds: duration - 0.4, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        XCTAssertTrue(sought)
         try await waitUntil { abs(session.player.currentTime().seconds - (duration - 0.4)) < 0.2 }
         session.play()
         // The media engine must reach the end naturally; no synthetic end notification.
@@ -173,7 +174,8 @@ final class BackgroundAudioTests: XCTestCase {
         XCTAssertEqual(session.player.items().count, 1)
         session.pause()
         let lastDuration = try XCTUnwrap(second.player.currentItem).duration.seconds
-        session.player.seek(to: CMTime(seconds: lastDuration - 0.4, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        let lastSought = await session.player.seek(to: CMTime(seconds: lastDuration - 0.4, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        XCTAssertTrue(lastSought)
         try await waitUntil { abs(session.player.currentTime().seconds - (lastDuration - 0.4)) < 0.2 }
         session.play()
         try await waitUntil { session.player.rate == 0 && session.player.currentTime().seconds >= lastDuration - 0.1 }
