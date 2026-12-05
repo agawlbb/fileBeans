@@ -39,19 +39,49 @@ struct BrowserView: View {
     @Environment(\.folderBreadcrumbs) private var trail
     @State private var visible: [StoredItem] = []
     @State private var listingTask: Task<Void, Never>?
+    @State private var musicMetadata: [ThumbnailKey: MusicSortMetadata] = [:]
+    private func sortValue(_ item: StoredItem) -> BrowserSortValue {
+        let audio = BrowserMedia.isAudio(name: item.file.name, type: item.file.type)
+        let metadata = audio ? model.repository.map { MediaMetadataSource.filesystem(item, client: $0.client) } : nil
+        return BrowserSortValue(id: item.id, name: item.file.name, folder: item.file.isDirectory,
+            size: item.file.size ?? 0, modified: BrowserOrdering.isModified(sortOrder) ? item.file.date ?? .distantPast : .distantPast,
+            music: audio,
+            musicMetadata: metadata.flatMap { musicMetadata[$0.key] ?? MediaMetadataCache.shared.sortMetadata($0.key) })
+    }
+    private var musicSources: [MediaMetadataSource] {
+        guard sortOrder == "name", let client = model.repository?.client else { return [] }
+        let items = displayedItems.filter { !pending($0) && (connection.companionURL == nil || $0.file.path != "/Trash") }
+        guard BrowserOrdering.isMusicFolder(items.map(sortValue)) else { return [] }
+        return items.filter { canDownload($0) && BrowserMedia.isAudio(name: $0.file.name, type: $0.file.type) }
+            .map { .filesystem($0, client: client) }
+    }
+    private func loadMusicMetadata() async {
+        let sources = musicSources
+        let keys = Set(sources.map(\.key))
+        musicMetadata = musicMetadata.filter { keys.contains($0.key) }
+        for source in sources {
+            do {
+                let result = try await MediaMetadataCache.shared.metadata(for: source)
+                try Task.checkCancellation()
+                musicMetadata[source.key] = result.sortValue
+            }
+            catch { if Task.isCancelled || error is CancellationError { return } }
+            guard !Task.isCancelled else { return }
+            updateListing()
+        }
+    }
     private func updateListing() {
         listingTask?.cancel()
         listingTask = Task { @MainActor in
             do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
             let values = displayedItems, query = search, order = sortOrder
             let hideTrash = connection.companionURL != nil
+            let sortable = values.filter { !hideTrash || $0.file.path != "/Trash" }.map { ($0, sortValue($0)) }
+            let music = BrowserOrdering.isMusicFolder(sortable.filter { !pending($0.0) }.map { $0.1 })
+            let effectiveOrder = order == "name" && music ? "music" : order
             let result = await Task.detached(priority: .userInitiated) {
-                values.filter {
-                    (!hideTrash || $0.file.path != "/Trash") && (query.isEmpty || $0.file.name.localizedStandardContains(query))
-                }.map { item in
-                    (item, BrowserSortValue(id: item.id, name: item.file.name, folder: item.file.isDirectory,
-                        size: item.file.size ?? 0, modified: BrowserOrdering.isModified(order) ? item.file.date ?? .distantPast : .distantPast))
-                }.sorted { BrowserOrdering.precedes($0.1, $1.1, order: order) }.map { $0.0 }
+                sortable.filter { query.isEmpty || $0.0.file.name.localizedStandardContains(query) }
+                    .sorted { BrowserOrdering.precedes($0.1, $1.1, order: effectiveOrder) }.map { $0.0 }
             }.value
             guard !Task.isCancelled else { return }
             visible = result
@@ -91,6 +121,7 @@ struct BrowserView: View {
             .onReceive(activity.$jobs) { _ in updateListing() }
             .onChange(of: search) { _, _ in updateListing() }
             .onChange(of: sortOrder) { _, _ in updateListing() }
+            .task(id: musicSources.map(\.key)) { await loadMusicMetadata() }
             .onDisappear { listingTask?.cancel() }
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]))
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
@@ -117,6 +148,7 @@ struct BrowserView: View {
             if unlocked == false { trail.showSources() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .fileBeansProtectionChanged)) { _ in
+            musicMetadata.removeAll()
             model.canCreateProtectedFolder = false
             Task { await reload() }
         }
@@ -427,14 +459,17 @@ struct BrowserView: View {
         guard let client = model.repository?.client else { return }
         let files = visible.filter {
             !$0.file.isDirectory && $0.permissions.download && !pending($0) &&
-            FolderViewerSession.canView(name: $0.file.name, media: $0.file.isMedia)
+            FolderViewerSession.canView(name: $0.file.name, media: BrowserMedia.isMedia(name: $0.file.name, type: $0.file.type))
         }
         viewer = FolderViewerSession(files: files.map { file in
-            FolderViewerFile(id: file.id, name: file.file.name, media: file.file.isMedia) {
-                if file.file.isMedia {
+            let audio = BrowserMedia.isAudio(name: file.file.name, type: file.file.type)
+            let media = BrowserMedia.isMedia(name: file.file.name, type: file.file.type)
+            return FolderViewerFile(id: file.id, name: file.file.name, media: media, audio: audio) {
+                if media {
                     let request = try await client.streamRequest(source: file.source, path: file.file.path)
                     return .movie(Movie(name: file.file.name,
-                        stream: MediaStream(client: client, request: request, name: file.file.name)))
+                        stream: MediaStream(client: client, request: request, name: file.file.name), isAudio: audio,
+                        metadataSource: .filesystem(file, client: client)))
                 }
                 return .preview(try await FolderViewerSession.prepare(name: file.file.name) {
                     try await client.download(source: file.source, path: file.file.path)
@@ -465,14 +500,22 @@ final class Movie: ObservableObject, Identifiable {
     let name: String
     let stream: MediaStream
     let player: AVPlayer
+    let isAudio: Bool
+    let metadataSource: MediaMetadataSource?
+    @Published private(set) var metadata = MediaMetadata()
     @Published private(set) var playbackError: NSError?
     private var playbackObservers: [NSKeyValueObservation] = []
+    private var metadataTask: Task<Void, Never>?
 
-    init(name: String, stream: MediaStream, player: AVPlayer = AVPlayer()) {
+    init(name: String, stream: MediaStream, player: AVPlayer = AVPlayer(), isAudio: Bool? = nil, metadataSource: MediaMetadataSource? = nil) {
         self.name = name; self.stream = stream; self.player = player
+        self.isAudio = isAudio ?? BrowserMedia.isAudio(name: name)
+        self.metadataSource = metadataSource
+        if let metadataSource, let cached = MediaMetadataCache.shared.cached(metadataSource.key) { metadata = cached }
     }
 
     func playIfNeeded() async throws {
+        loadMetadataIfNeeded()
         guard player.currentItem == nil else { return }
         try await stream.play(on: player)
         guard let item = player.currentItem else { return }
@@ -493,11 +536,27 @@ final class Movie: ObservableObject, Identifiable {
     }
 
     func stop() {
+        metadataTask?.cancel(); metadataTask = nil
+        metadata = MediaMetadata()
         playbackObservers.removeAll()
         playbackError = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
         stream.cancel()
+    }
+
+    private func loadMetadataIfNeeded() {
+        guard isAudio, metadataTask == nil else { return }
+        metadataTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let value: MediaMetadata
+                if let source = metadataSource { value = try await MediaMetadataCache.shared.metadata(for: source) }
+                else { value = try await MediaMetadataLoader.load(stream: stream) }
+                try Task.checkCancellation()
+                metadata = value
+            } catch { /* Missing tags never prevent playback. */ }
+        }
     }
 
     func resumeBufferedPlayback() {
@@ -518,7 +577,10 @@ struct MovieView: View {
     var body: some View {
         // VideoPlayer has no separate native full-screen presentation. The
         // folder viewer's single control expands this existing surface.
-        VideoPlayer(player: player)
+        Group {
+            if movie.isAudio { AudioPlaybackView(movie: movie) }
+            else { VideoPlayer(player: player) }
+        }
             .background(Color.black.ignoresSafeArea())
             .ignoresSafeArea(.container, edges: fullScreen ? .all : [])
             .task {
@@ -543,7 +605,7 @@ struct MovieView: View {
             // them. A full-screen-only surface gives the exit gesture a
             // stable target without changing the attached player.
             .overlay {
-                if fullScreen {
+                if fullScreen && !movie.isAudio {
                     Color.clear.contentShape(Rectangle())
                         .onTapGesture(perform: exitFullScreen)
                 }

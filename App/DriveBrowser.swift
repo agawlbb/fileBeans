@@ -102,14 +102,50 @@ struct DriveBrowser: View {
     private var chosen: [DriveFile] { model.files.filter { selected.contains($0.id) } }
     @State private var visible: [DriveFile] = []
     @State private var listingTask: Task<Void, Never>?
+    @State private var musicMetadata: [ThumbnailKey: MusicSortMetadata] = [:]
+    private func sortValue(_ item: DriveFile) -> BrowserSortValue {
+        var value = BrowserSortValue(id: item.id, name: item.name, folder: item.folder, size: item.size.flatMap(Int64.init) ?? 0,
+            modified: BrowserOrdering.isModified(sortOrder) ? item.modifiedTime.flatMap(FileDates.parse) ?? .distantPast : .distantPast)
+        value.music = BrowserMedia.isAudio(name: item.name, type: item.mimeType)
+        if value.music {
+            let key = MediaMetadataSource.drive(item, connection: connection).key
+            value.musicMetadata = musicMetadata[key] ?? MediaMetadataCache.shared.sortMetadata(key)
+        }
+        return value
+    }
+    private var musicSources: [MediaMetadataSource] {
+        guard sortOrder == "name", let client = model.client else { return [] }
+        let files = displayedFiles.filter { !pending($0) }
+        guard BrowserOrdering.isMusicFolder(files.map(sortValue)) else { return [] }
+        return files.filter { canDownload($0) && BrowserMedia.isAudio(name: $0.name, type: $0.mimeType) }
+            .map { .drive($0, client: client.transport) }
+    }
+    private func loadMusicMetadata() async {
+        let sources = musicSources
+        let keys = Set(sources.map(\.key))
+        musicMetadata = musicMetadata.filter { keys.contains($0.key) }
+        for source in sources {
+            do {
+                let result = try await MediaMetadataCache.shared.metadata(for: source)
+                try Task.checkCancellation()
+                musicMetadata[source.key] = result.sortValue
+            }
+            catch { if Task.isCancelled || error is CancellationError { return } }
+            guard !Task.isCancelled else { return }
+            updateListing()
+        }
+    }
     private func updateListing() {
         listingTask?.cancel()
         listingTask = Task { @MainActor in
             do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
             let values = displayedFiles, query = search, order = sortOrder
+            let sortable = values.map { ($0, sortValue($0)) }
+            let music = BrowserOrdering.isMusicFolder(sortable.filter { !pending($0.0) }.map { $0.1 })
+            let effectiveOrder = order == "name" && music ? "music" : order
             let result = await Task.detached(priority: .userInitiated) {
-                values.filter { query.isEmpty || $0.name.localizedStandardContains(query) }
-                    .map { ($0, $0.sortValue) }.sorted { BrowserOrdering.precedes($0.1, $1.1, order: order) }.map { $0.0 }
+                sortable.filter { query.isEmpty || $0.0.name.localizedStandardContains(query) }
+                    .sorted { BrowserOrdering.precedes($0.1, $1.1, order: effectiveOrder) }.map { $0.0 }
             }.value
             guard !Task.isCancelled else { return }
             visible = result
@@ -138,6 +174,7 @@ struct DriveBrowser: View {
         .onReceive(activity.$jobs) { _ in updateListing() }
         .onChange(of: search) { _, _ in updateListing() }
         .onChange(of: sortOrder) { _, _ in updateListing() }
+        .task(id: musicSources.map(\.key)) { await loadMusicMetadata() }
         .onDisappear { listingTask?.cancel() }
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]))
             .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
@@ -403,15 +440,18 @@ struct DriveBrowser: View {
             return
         }
         let files = visible.filter {
-            $0.downloadable && !pending($0) && FolderViewerSession.canView(name: $0.name, media: $0.media)
+            $0.downloadable && !pending($0) && FolderViewerSession.canView(name: $0.name, media: BrowserMedia.isMedia(name: $0.name, type: $0.mimeType))
         }
         viewer = FolderViewerSession(files: files.map { file in
-            FolderViewerFile(id: file.id, name: file.name, media: file.media) {
+            let audio = BrowserMedia.isAudio(name: file.name, type: file.mimeType)
+            let media = BrowserMedia.isMedia(name: file.name, type: file.mimeType)
+            return FolderViewerFile(id: file.id, name: file.name, media: media, audio: audio) {
                 let path = "drive/files/" + file.id + "/content"
-                if file.media {
+                if media {
                     let request = try client.transport.authorizedRequest(path)
                     return .movie(Movie(name: file.name,
-                        stream: MediaStream(client: client.transport, request: request, name: file.name)))
+                        stream: MediaStream(client: client.transport, request: request, name: file.name), isAudio: audio,
+                        metadataSource: .drive(file, client: client.transport)))
                 }
                 return .preview(try await FolderViewerSession.prepare(name: file.name) {
                     try await client.transport.download(path)
@@ -436,8 +476,12 @@ struct DriveThumbnailView: View {
         ThumbnailKey(connection: connection.id, provider: "drive", source: item.driveId ?? "",
                      file: item.id, revision: item.version ?? item.modifiedTime ?? "")
     }
+    private var metadataSource: MediaMetadataSource? {
+        guard enabled, item.downloadable, BrowserMedia.isMedia(name: item.name, type: item.mimeType) else { return nil }
+        return .drive(item, connection: connection)
+    }
     var body: some View {
-        Group {
+        EmbeddedArtworkThumbnail(source: metadataSource) {
             if let image = displayedImage { Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 6)) }
             else { Image(systemName: item.folder ? "folder.fill" : item.media ? "play.rectangle" : "doc").resizable().scaledToFit().padding(8).foregroundStyle(item.folder ? Color.accentColor : .secondary) }
         }

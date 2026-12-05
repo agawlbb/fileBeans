@@ -16,8 +16,13 @@ struct ThumbnailView: View {
         ThumbnailKey(connection: client?.connection.id ?? UUID(uuidString: "00000000-0000-0000-0000-000000000000")!, provider: item.file.type.hasPrefix("video/") ? "filesystem-video-v2" : "filesystem", source: item.source,
                      file: item.id, revision: item.file.modified.map { $0 + ":" + String(item.file.size ?? 0) } ?? "")
     }
+    private var metadataSource: MediaMetadataSource? {
+        guard let client, !item.file.isDirectory, item.permissions.download, item.protection?.unlocked != false,
+              BrowserMedia.isMedia(name: item.file.name, type: item.file.type) else { return nil }
+        return .filesystem(item, client: client)
+    }
     var body: some View {
-        Group {
+        EmbeddedArtworkThumbnail(source: metadataSource) {
             if let image = displayedImage { Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 6)) }
             else {
                 Image(systemName: client?.connection.companionURL != nil && item.file.isDirectory && item.file.path == "/Trash" ? "trash.fill" : item.file.isDirectory ? "folder.fill" : item.file.isMedia ? "play.rectangle" : "doc")

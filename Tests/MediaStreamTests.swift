@@ -29,6 +29,33 @@ final class MediaStreamTests: XCTestCase {
     override func tearDown() { MediaProtocol.respond = nil; MediaProtocol.delay = 0 }
 
     @MainActor
+    func testMusicCompletionRequiresTheCurrentReadyAudioItem() async throws {
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "playback-probe", withExtension: "mp4"))
+        let client = FilesystemClient(connection: Connection(name: "Fixture", url: URL(string: "https://files.example")!), token: "fixture-token")
+        defer { client.close() }
+        let stream = MediaStream(client: client, request: try client.request("content"), name: "song.mp3")
+        let item = AVPlayerItem(url: fixture)
+        let player = AVPlayer(playerItem: item)
+        let movie = Movie(name: "song.mp3", stream: stream, player: player)
+        defer { movie.stop() }
+        let files = ["song.mp3", "notes.txt", "next.m4a"].map { name in
+            FolderViewerFile(id: name, name: name) { throw URLError(.fileDoesNotExist) }
+        }
+        let session = FolderViewerSession(files: files, selected: "song.mp3")
+        let deadline = Date().addingTimeInterval(10)
+        while item.status == .unknown, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(item.status, .readyToPlay)
+        XCTAssertEqual(session.nextMusicFile(after: "song.mp3", completed: item, movie: movie), "next.m4a")
+        XCTAssertNil(session.nextMusicFile(after: "next.m4a", completed: item, movie: movie), "A duplicate completion cannot wrap the queue")
+        let stale = AVPlayerItem(url: fixture)
+        XCTAssertNil(session.nextMusicFile(after: "song.mp3", completed: stale, movie: movie))
+        let video = Movie(name: "clip.mp4", stream: stream, player: player)
+        XCTAssertNil(session.nextMusicFile(after: "song.mp3", completed: item, movie: video))
+        movie.stop()
+        XCTAssertNil(session.nextMusicFile(after: "song.mp3", completed: item, movie: movie), "Stopped or cancelled playback cannot advance")
+    }
+
+    @MainActor
     func testPagingAwayStopsACachedMovieWithoutEvictingIt() async throws {
         let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "playback-probe", withExtension: "mp4"))
         let config = URLSessionConfiguration.ephemeral

@@ -6,6 +6,20 @@ import UIKit
 
 @MainActor
 final class FolderViewerTests: XCTestCase {
+    func testMusicQueueSkipsOtherFilesAndStopsWithoutWrapping() {
+        let names = ["one.mp3", "cover.jpg", "clip.mp4", "notes.txt", "two.m4a", "last.flac"]
+        var files = names.map { name in
+            FolderViewerFile(id: name, name: name) { throw URLError(.fileDoesNotExist) }
+        }
+        let session = FolderViewerSession(files: files, selected: "one.mp3")
+        files.reverse()
+        XCTAssertEqual(session.nextMusicFile(after: "one.mp3"), "two.m4a", "The playback order is a snapshot")
+        XCTAssertEqual(session.nextMusicFile(after: "two.m4a"), "last.flac")
+        XCTAssertNil(session.nextMusicFile(after: "last.flac"))
+        XCTAssertNil(session.nextMusicFile(after: "clip.mp4"))
+        XCTAssertNil(session.nextMusicFile(after: "unknown"))
+    }
+
     func testAdjacentImagesAreReusedAndEvictedOutsideWindow() async throws {
         var loads: [String] = []
         var urls: [String: URL] = [:]

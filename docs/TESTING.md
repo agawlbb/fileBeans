@@ -1,3 +1,42 @@
+## Music browsing and playback — December 5, 2026
+
+Name sorting uses album/disc/numeric-track order when audio accounts for more
+than half of listed files, excluding directories and pending transfers. Search
+does not change that classification; Drive reevaluates as pages load. Explicit
+Modified/Size sorting remains available. Missing albums sort last, missing discs
+use disc 1, and missing track numbers follow numbered tracks within their disc.
+
+Both browsers prefer embedded audio/video cover art over their normal previews.
+Audio playback fills the background with artwork and displays title, artist and
+album above play/pause and seek controls. Missing titles use filenames; absent
+artist/album fields are omitted. Completion advances through the session's fixed
+display order, skipping non-audio entries and stopping after the last song.
+
+Metadata uses existing authenticated range transports with two concurrent probes,
+15-second cancellation and a 16 MiB supplied-byte budget per probe. Images decode
+off the main actor to 2048/360-pixel limits. Separate bounded memory caches retain
+artwork and sorting tags; each open folder also retains its own sorting results.
+Revision changes invalidate results and protection notifications cancel probes
+and clear cached tags/artwork. No embedded artwork is written to disk.
+
+New regressions cover majority boundaries, album/disc/numeric sorting, missing
+tags, explicit sorts, MIME/extension classification, MP3/M4A/video tag and cover
+extraction over authenticated ranges, invalid images, downsampling, revision
+changes, shared loads, two-probe admission, transient retry, cancellation, memory
+warnings and protection invalidation. Viewer tests cover mixed queues, order
+snapshots, final-song stopping and current/ready/audio completion checks.
+The three committed `music-metadata` fixtures contain only synthetic silence,
+black video and a blue cover, totaling 6,452 bytes; FFprobe verifies their tags
+and attached-picture streams.
+
+Static Swift syntax/project/isolation validation passes. Apple compilation and
+the new/existing unit/UI regressions have not run: this VM has no Swift/Apple SDK.
+An explicitly requested app build and Apple validation remain required; no server
+deployment is needed. Device acceptance should cover both providers, mixed folders,
+multiple discs, missing artwork/tags, seeking, paging/full-screen transitions,
+natural completion, network failures and protected-folder locking. No app build,
+deployment, dependency install or disposable scratch was created for this task.
+
 ## Native Drive streaming — December 5, 2026
 
 `drive_download_test.go` verifies one HTTP stream per file, exact range resume

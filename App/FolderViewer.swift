@@ -1,15 +1,18 @@
 import SwiftUI
 import QuickLook
 import UniformTypeIdentifiers
+import AVFoundation
 
 struct FolderViewerFile: Identifiable {
     let id: String
     let name: String
     let canPrefetch: Bool
+    let isAudio: Bool
     let load: () async throws -> FolderViewerContent
 
-    init(id: String, name: String, media: Bool = false, load: @escaping () async throws -> FolderViewerContent) {
+    init(id: String, name: String, media: Bool = false, audio: Bool? = nil, load: @escaping () async throws -> FolderViewerContent) {
         self.id = id; self.name = name; self.load = load
+        isAudio = audio ?? BrowserMedia.isAudio(name: name)
         let type = UTType(filenameExtension: (name as NSString).pathExtension)
         canPrefetch = media || type?.conforms(to: .image) == true || type?.conforms(to: .audiovisualContent) == true
     }
@@ -123,6 +126,16 @@ struct FolderViewerSession: Identifiable {
     let files: [FolderViewerFile]
     let selected: String
 
+    func nextMusicFile(after id: String) -> String? {
+        guard let index = files.firstIndex(where: { $0.id == id }), files[index].isAudio else { return nil }
+        return files.dropFirst(index + 1).first(where: \.isAudio)?.id
+    }
+
+    @MainActor func nextMusicFile(after id: String, completed item: AVPlayerItem, movie: Movie) -> String? {
+        guard movie.isAudio, movie.player.currentItem === item, item.status == .readyToPlay, movie.playbackError == nil else { return nil }
+        return nextMusicFile(after: id)
+    }
+
     static func canView(name: String, media: Bool) -> Bool {
         // Folder entries are remote: Quick Look cannot inspect them before download.
         if media { return true }
@@ -209,6 +222,12 @@ struct FolderViewer: View {
         .onChange(of: scenePhase) { _, _ in updateScreenAwake() }
         .onDisappear { visible = false; updateScreenAwake(); cache.clear() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in cache.trimToSelected() }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
+            guard visible, let item = notification.object as? AVPlayerItem,
+                  let content = cache.contents[selected], case .movie(let movie) = content,
+                  let next = session.nextMusicFile(after: selected, completed: item, movie: movie) else { return }
+            selected = next
+        }
         .onReceive(NotificationCenter.default.publisher(for: .fileBeansProtectionChanged)) { _ in cache.clear(); dismiss() }
         .overlay(alignment: .topLeading) {
             if !fullScreen, session.files.first(where: { $0.id == selected })?.canPrefetch == true {

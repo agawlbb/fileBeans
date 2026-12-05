@@ -12,7 +12,9 @@ final class MediaStream: NSObject, @preconcurrency AVAssetResourceLoaderDelegate
     private(set) var loadingRequestCount = 0
     private(set) var completedRequestCount = 0
     private(set) var suppliedByteCount: Int64 = 0
-    private let ranges = MediaRangeCache()
+    private let ranges: MediaRangeCache
+    private let readBudget: Int64?
+    private let closeClient: (() -> Void)?
 
     // Warm only the opening bytes of an adjacent video; playback fills the range cache.
     func prefetch() async throws {
@@ -50,13 +52,20 @@ final class MediaStream: NSObject, @preconcurrency AVAssetResourceLoaderDelegate
         }
     }
 
-    init(client: FilesystemClient, request: URLRequest, name: String) {
+    init(client: FilesystemClient, request: URLRequest, name: String, cacheLimit: Int = 128 * 1024 * 1024, readBudget: Int64? = nil) {
         self.fetch = { client.streamChunks($0, offset: $1, length: $2) }; self.request = request; self.name = name
+        self.ranges = MediaRangeCache(limit: cacheLimit); self.readBudget = readBudget
+        self.closeClient = nil
     }
 
-    init(client: CompanionClient, request: URLRequest, name: String) {
+    init(client: CompanionClient, request: URLRequest, name: String, cacheLimit: Int = 128 * 1024 * 1024, readBudget: Int64? = nil,
+         ownsClient: Bool = false) {
         self.fetch = { client.streamChunks($0, offset: $1, length: $2) }; self.request = request; self.name = name
+        self.ranges = MediaRangeCache(limit: cacheLimit); self.readBudget = readBudget
+        self.closeClient = ownsClient ? { client.close() } : nil
     }
+
+    deinit { closeClient?() }
 
     func asset() -> AVURLAsset {
         // Keep authenticated server URLs out of the player and its error logs.
@@ -120,6 +129,7 @@ final class MediaStream: NSObject, @preconcurrency AVAssetResourceLoaderDelegate
                         info.isEntireLengthAvailableOnDemand = false
                     }
                     self.suppliedByteCount += Int64(chunk.data.count)
+                    if let budget = self.readBudget, self.suppliedByteCount > budget { throw URLError(.dataLengthExceedsMaximum) }
                     dataRequest?.respond(with: chunk.data)
                 })
                 try Task.checkCancellation()
