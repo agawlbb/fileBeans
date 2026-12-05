@@ -409,7 +409,8 @@ struct DriveBrowser: View {
     private func cell(_ item: DriveFile, large: Bool) -> some View {
         BrowserItemCell(name: item.name, size: item.size.flatMap(Int64.init), folder: item.folder, large: large,
                         selecting: selecting, selected: selected.contains(item.id),
-                        thumbnail: DriveThumbnailView(connection: connection, item: item, enabled: model.modern && !item.id.hasPrefix("pending:")), pending: pending(item))
+                        thumbnail: DriveThumbnailView(connection: connection, item: item, enabled: model.modern && !item.id.hasPrefix("pending:")), pending: pending(item),
+                        musicSource: canDownload(item) && BrowserMedia.isAudio(name: item.name, type: item.mimeType) ? .drive(item, connection: connection) : nil)
     }
     private func reload(page: String = "", refreshLoaded: Bool = false) async { await model.load(connection: connection, folder: folder, page: page, refreshLoaded: refreshLoaded) }
     private func mutate(_ request: DriveMutationRequest) {

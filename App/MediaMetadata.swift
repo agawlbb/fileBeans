@@ -184,10 +184,12 @@ final class MediaMetadataCache {
         return entry.value
     }
 
-    func sortMetadata(_ key: ThumbnailKey) -> MusicSortMetadata? {
+    func cachedTags(_ key: ThumbnailKey) -> MediaMetadata? {
         guard let entry = tags.object(forKey: key.digest as NSString), Date().timeIntervalSince(entry.created) < 86400 else { return nil }
-        return entry.value.sortValue
+        return entry.value
     }
+
+    func sortMetadata(_ key: ThumbnailKey) -> MusicSortMetadata? { cachedTags(key)?.sortValue }
 
     func clear() {
         generation = UUID()

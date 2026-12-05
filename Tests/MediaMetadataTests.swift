@@ -169,12 +169,14 @@ final class MediaMetadataTests: XCTestCase {
     }
 
     func testMemoryWarningPreservesSortingTagsWhileReleasingArtworkCache() async throws {
-        let cache = MediaMetadataCache { _ in MediaMetadata(album: "Album", track: 2) }
+        let cache = MediaMetadataCache { _ in MediaMetadata(title: "Song", artist: "Artist", album: "Album", track: 2) }
         let source = source()
         _ = try await cache.metadata(for: source)
         NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
         XCTAssertNil(cache.cached(source.key))
         XCTAssertEqual(cache.sortMetadata(source.key)?.album, "Album")
         XCTAssertEqual(cache.sortMetadata(source.key)?.track, 2)
+        XCTAssertEqual(cache.cachedTags(source.key)?.title, "Song")
+        XCTAssertEqual(cache.cachedTags(source.key)?.artist, "Artist")
     }
 }

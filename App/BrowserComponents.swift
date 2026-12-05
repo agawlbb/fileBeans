@@ -49,7 +49,22 @@ struct BrowserItemCell<Thumbnail: View>: View {
     var protection: FolderProtection? = nil
     var pending: Bool = false
     var linked: Bool = false
+    var musicSource: MediaMetadataSource? = nil
+    var metadataCache: MediaMetadataCache = .shared
+    private struct TrackLabel {
+        let title: String?
+        let artist: String?
+        init(_ metadata: MediaMetadata) { title = metadata.title; artist = metadata.artist }
+    }
+    @State private var trackLabel: TrackLabel?
+    @State private var labelKey: ThumbnailKey?
+    private var displayedLabel: TrackLabel? {
+        guard let musicSource else { return nil }
+        if labelKey == musicSource.key { return trackLabel }
+        return metadataCache.cachedTags(musicSource.key).map(TrackLabel.init)
+    }
     var body: some View {
+        let label = displayedLabel
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
             thumbnail.frame(width: large ? 120 : 44, height: large ? 100 : 44)
@@ -67,7 +82,8 @@ struct BrowserItemCell<Thumbnail: View>: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 4) {
-                Text(name).foregroundStyle(.primary).lineLimit(2)
+                Text(label?.title ?? name).foregroundStyle(.primary).lineLimit(2)
+                if let artist = label?.artist { Text(artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
                 if !folder, let size { Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)).font(.caption).foregroundStyle(.secondary) }
             }
             if selecting { Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(.tint) }
@@ -78,6 +94,18 @@ struct BrowserItemCell<Thumbnail: View>: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityValue([protection?.accessibility, linked ? "Linked archive" : nil].compactMap { $0 }.joined(separator: ", "))
+        .task(id: musicSource?.key) {
+            trackLabel = nil; labelKey = nil
+            guard let musicSource else { return }
+            do {
+                let metadata: MediaMetadata
+                if let cached = metadataCache.cachedTags(musicSource.key) { metadata = cached }
+                else { metadata = try await metadataCache.metadata(for: musicSource) }
+                try Task.checkCancellation()
+                trackLabel = TrackLabel(metadata); labelKey = musicSource.key
+            } catch { /* The filename remains available when tags cannot be read. */ }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .fileBeansProtectionChanged)) { _ in trackLabel = nil; labelKey = nil }
     }
 }
 struct BrowserViewOptions: View {

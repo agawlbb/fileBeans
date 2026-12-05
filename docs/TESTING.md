@@ -1,3 +1,20 @@
+## Music titles in folder listings — December 5, 2026
+
+Filesystem and Drive list/grid entries now show the embedded song title and
+artist for readable audio files, independently of sort choice or music-folder
+classification. Missing titles retain the filename; absent artist tags add no
+placeholder. File operations continue using the actual filename. Row labels use
+the shared metadata probe/cache and retain only title/artist strings; cached tags
+remain available after artwork eviction and protection changes clear row labels.
+
+The metadata memory-warning regression now checks retained title/artist tags. A
+new UI regression exercises the actual asynchronous folder cell in list and grid,
+checking title/artist display, filename fallback with an artist, and ordinary
+document labels. Its isolated synthetic fixture is excluded from Release builds.
+Static syntax/project/isolation checks pass for 96 Swift files. Apple execution
+and release verification are pending the requested app release; no server change
+or local staging is needed.
+
 ## Music browsing and playback — December 5, 2026
 
 Name sorting uses album/disc/numeric-track order when audio accounts for more

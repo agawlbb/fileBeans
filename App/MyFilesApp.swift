@@ -8,7 +8,9 @@ struct MyFilesApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--folder-viewer-gesture-test") {
+            if ProcessInfo.processInfo.arguments.contains("--music-folder-label-test") {
+                MusicFolderLabelFixture()
+            } else if ProcessInfo.processInfo.arguments.contains("--folder-viewer-gesture-test") {
                 FolderViewerFixture()
             } else { appContent }
             #else

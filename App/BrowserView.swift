@@ -416,7 +416,9 @@ struct BrowserView: View {
     private func cell(_ item: StoredItem, large: Bool) -> some View {
         BrowserItemCell(name: item.file.name, size: item.file.size, folder: item.file.isDirectory,
                         large: large, selecting: selecting, selected: selected.contains(item.id),
-                        thumbnail: ThumbnailView(item: item, client: model.repository?.client), protection: item.protection, pending: pending(item), linked: item.file.archiveRoot == true)
+                        thumbnail: ThumbnailView(item: item, client: model.repository?.client), protection: item.protection, pending: pending(item), linked: item.file.archiveRoot == true,
+                        musicSource: canDownload(item) && BrowserMedia.isAudio(name: item.file.name, type: item.file.type)
+                            ? model.repository.map { .filesystem(item, client: $0.client) } : nil)
     }
     private func changeLock(_ item: StoredItem, action: String) {
         guard item.protection != nil else { return }
