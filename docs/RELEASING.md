@@ -1,3 +1,45 @@
+## Folder music labels and background playback — TestFlight 66, December 5, 2026
+
+Finished and verified. Released **0.1.0 (66)** from
+`7cbb02b519cbf3f0638a79cdb97f501f619d2463`, tag `testflight/0.1.0-66`.
+Filesystem and Drive list/grid entries display song title and artist, with the
+filename retained when no title is present. Audio continues when the phone locks
+or the app backgrounds, with Now Playing artwork/details and play, pause, seek
+and Next controls. Queue ownership and advancement are independent of SwiftUI
+rendering; interruption handling honors manual pause and headphone removal pauses.
+No server change or deployment was required.
+
+[Apple validation 47558740226](https://github.com/agawlbb/fileBeans/actions/runs/47558740226)
+passes 213 distinct unit and five UI tests, including five background-audio
+regressions and the list/grid title/artist regression. The existing normalized-HEVC
+seek case timed out once and passed its configured automatic retry, for 214 unit
+executions. All six new regressions passed. Static syntax/project/isolation checks
+also pass for 98 Swift files.
+
+[Signed build 47558743012](https://github.com/agawlbb/fileBeans/actions/runs/47558743012)
+and [upload 47560331875](https://github.com/agawlbb/fileBeans/actions/runs/47560331875)
+passed on standard `xcode-27` runners. The upload reused the signed IPA without
+rebuilding. Bounded in-memory verification matched GitHub's artifact digest and
+IPA SHA-256 `d36b90d75d8bb1ac5407c216ed73dac51caca9201c18d9e0b2bcedfc2f7b1092`,
+version/build, app/extension identities and the `audio` background mode. The IPA
+was 4,820,353 bytes; no local package was written.
+
+Apple build `148b9650-bff8-489b-8817-6ef23c2e3970` is **VALID /
+IN_BETA_TESTING**, not expired, with automatic notifications enabled. Independent
+group-build read-back confirms build 66 in the existing Joe internal group. No
+tester/group membership or App Store submission was changed. Actual locked-device
+and background filesystem/Drive streaming, calls and route changes remain manual
+device acceptance; simulator/control/cache tests are the verified runtime evidence.
+
+Signing-credential cleanup passed for the final build/upload and the cancelled
+intermediate signing run. Reviewed final simulator artifact `15949294076` and
+delivered signed artifact `15949301280` are deleted. The superseded title-only
+package `15947348575` and cancelled validation artifact `15948586002` were also
+removed. Both intermediate runs retained no artifacts, and all seven task-run
+artifact lists are empty. Verification used bounded memory without local staging,
+IPA copies, raw reports or scratch. No task artifact, deployment or app build
+remains pending.
+
 ## Music browsing and playback — TestFlight 65, December 5, 2026
 
 Finished and verified. Released **0.1.0 (65)** from source

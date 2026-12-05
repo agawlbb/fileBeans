@@ -14,13 +14,17 @@ Done, explicit protection changes and playback failures stop/release the appropr
 player and clear its system metadata. Headphone removal pauses; interruption resume
 honors system permission and the user's playback intent, including manual pause.
 
-Four new unit regressions cover the background capability, metadata publication,
+Five new unit regressions cover the background capability, metadata publication,
 play/pause/seek/Next actions, interruptions, headphone removal, cache-driven music
 advancement without a view, stale completions, final-song stopping and protection
-cleanup. Static validation passes for 98 Swift files. The first title-only build
-66 was signed but never uploaded; its validation was cancelled when the requested
-release was paused to add background audio, and both obsolete artifacts were removed.
-Apple validation and a replacement signed build for the combined release are pending.
+cleanup and cancellation before preparation. Static validation passes for 98 Swift
+files. [Apple validation 47558740226](https://github.com/agawlbb/fileBeans/actions/runs/47558740226)
+passes 213 distinct unit and five UI tests, including all five new background
+tests and the folder-label UI regression. The existing normalized-HEVC seek test
+timed out once and passed its configured retry (214 unit executions). Signed build
+and retained-IPA upload passed; TestFlight 0.1.0 (66) is VALID / IN_BETA_TESTING
+and independently listed in the existing Joe internal group. Superseded runs and
+all reviewed/delivered artifacts were cleaned; see RELEASING.md for exact evidence.
 Physical-device acceptance must lock the phone and switch apps during streamed
 filesystem/Drive music, cross song boundaries, use system controls, disconnect
 headphones, exercise a call interruption, and return to the current song in the viewer.
@@ -38,9 +42,8 @@ The metadata memory-warning regression now checks retained title/artist tags. A
 new UI regression exercises the actual asynchronous folder cell in list and grid,
 checking title/artist display, filename fallback with an artist, and ordinary
 document labels. Its isolated synthetic fixture is excluded from Release builds.
-Static syntax/project/isolation checks pass for 96 Swift files. Apple execution
-and release verification are pending the requested app release; no server change
-or local staging is needed.
+It passes in the combined TestFlight 66 validation described above. No server
+change or local staging was needed.
 
 ## Music browsing and playback — December 5, 2026
 
