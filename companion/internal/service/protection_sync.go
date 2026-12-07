@@ -107,11 +107,18 @@ func (s *Service) protectionPeer(ctx context.Context, cmd *protectionSyncCommand
 		return result, err
 	}
 	defer response.Body.Close()
+	responseData, err := io.ReadAll(io.LimitReader(response.Body, 8193))
+	if err != nil {
+		return result, err
+	}
+	if len(responseData) > 8192 {
+		return result, ErrUnsafe
+	}
 	if response.StatusCode != 200 {
 		var failure struct {
 			Error string `json:"error"`
 		}
-		_ = json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&failure)
+		_ = json.Unmarshal(responseData, &failure)
 		for _, known := range []error{ErrVaultKey, ErrVaultBusy, ErrConflict, ErrUnsafe} {
 			if failure.Error == publicError(known) {
 				return result, known
@@ -119,7 +126,7 @@ func (s *Service) protectionPeer(ctx context.Context, cmd *protectionSyncCommand
 		}
 		return result, ErrMount
 	}
-	err = json.NewDecoder(io.LimitReader(response.Body, 8192)).Decode(&result)
+	err = json.Unmarshal(responseData, &result)
 	if err == nil && (result.Group != c.Group || result.Server != c.Peer) {
 		err = ErrUnsafe
 	}
@@ -156,30 +163,76 @@ func (s *Service) protectionPeerRoutes(mux *http.ServeMux) {
 		reply(w, 200, result)
 	})
 }
-func (s *Service) protectionExchange(ctx context.Context) {
+func (s *Service) protectionExchange(ctx context.Context) error {
 	s.protectionSyncMu.Lock()
 	defer s.protectionSyncMu.Unlock()
+	local, err := s.localProtectionSession(nil)
+	if err != nil {
+		return err
+	}
 	call, cancel := context.WithTimeout(ctx, 2*time.Second)
-	remote, err := s.protectionPeer(call, nil)
-	cancel()
+	defer cancel()
+	remote, err := s.protectionPeer(call, &protectionSyncCommand{Action: "activity", Remote: &local})
 	if err != nil {
-		return
+		return err
 	}
-	local, err := s.localProtectionSession(&protectionSyncCommand{Action: "activity", Remote: &remote})
-	if err != nil {
-		return
-	}
-	call, cancel = context.WithTimeout(ctx, 2*time.Second)
-	_, _ = s.protectionPeer(call, &protectionSyncCommand{Action: "activity", Remote: &local})
-	cancel()
+	_, err = s.localProtectionSession(&protectionSyncCommand{Action: "activity", Remote: &remote})
+	return err
 }
 func (s *Service) protectionSyncLoop(ctx context.Context) {
 	if s.config.ProtectionSync == nil {
 		return
 	}
-	for ctx.Err() == nil {
-		s.protectionExchange(ctx)
-		wait(ctx, 5*time.Second)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	changed := make(chan struct{}, 1)
+	watchDone := make(chan struct{})
+	go func() {
+		defer close(watchDone)
+		s.watchProtectionChanges(ctx, func() {
+			select {
+			case changed <- struct{}{}:
+			default: // The next exchange always reads the latest local state.
+			}
+		})
+	}()
+	defer func() { cancel(); <-watchDone }()
+	deliverProtectionChanges(ctx, changed, s.protectionExchange)
+}
+
+// A timer exists only while a notification is undelivered. The broker's durable
+// lock generations and the initial stream snapshot recover it after API restart;
+// neither recovery keys nor executable unlock commands enter this retry path.
+func deliverProtectionChanges(ctx context.Context, changed <-chan struct{}, exchange func(context.Context) error) {
+	var retry <-chan time.Time
+	timer := time.NewTimer(time.Hour)
+	timer.Stop()
+	defer timer.Stop()
+	delay := 5 * time.Second
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case _, ok := <-changed:
+			if !ok {
+				return
+			}
+			if retry == nil {
+				timer.Reset(0)
+				retry = timer.C
+			}
+		case <-retry:
+			if ctx.Err() != nil {
+				return
+			}
+			if err := exchange(ctx); err != nil {
+				timer.Reset(delay)
+				delay = min(2*delay, 5*time.Minute)
+			} else {
+				retry = nil
+				delay = 5 * time.Second
+			}
+		}
 	}
 }
 func (s *Service) groupStatus(local protectionSyncSnapshot, localErr error, remote protectionSyncSnapshot, remoteErr error) protectionGroupStatus {

@@ -45,6 +45,8 @@ type protectionSyncDisk struct {
 	Pending      bool              `json:"pending"`
 }
 type brokerProtectionSync struct {
+	changed        chan struct{}
+	published      protectionSyncSnapshot
 	disk           protectionSyncDisk
 	boot           string
 	sequence       uint64
@@ -111,7 +113,8 @@ func (b *mountBroker) protectionSyncInit() error {
 			return ErrUnsafe
 		}
 	}
-	b.protectionSync = &brokerProtectionSync{disk: d, boot: ID()}
+	b.protectionSync = &brokerProtectionSync{disk: d, boot: ID(), changed: make(chan struct{})}
+	b.protectionSync.published = b.protectionSyncSnapshot(time.Now())
 	return nil
 }
 
@@ -155,6 +158,7 @@ func (b *mountBroker) protectionSyncPersist(next protectionSyncDisk) error {
 		return err
 	}
 	b.protectionSync.disk = next
+	b.protectionChanged()
 	return nil
 }
 func (b *mountBroker) protectionSyncSeen(id string) bool {
@@ -248,6 +252,7 @@ func (b *mountBroker) protectionSyncActivity(local, now time.Time) time.Time {
 	if local.After(x.local) {
 		x.local = local
 		x.sequence++
+		b.protectionChanged()
 	}
 	latest := x.local
 	if x.remote.After(latest) {
@@ -328,6 +333,7 @@ func (b *mountBroker) protectionSyncHTTP(w http.ResponseWriter, r *http.Request)
 	defer gate.Close()
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	defer b.protectionChanged()
 	if cmd.Action == "lock" {
 		err = b.lockAll()
 		if err == nil {

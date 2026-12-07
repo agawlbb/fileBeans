@@ -1,3 +1,32 @@
+## Event-driven protection synchronization — December 7, 2026
+
+The five-second peer poll is replaced by local broker change notifications and
+delivery retries. Each broker retains local timeout enforcement. The API imports
+the peer's acknowledgment snapshot in the same request; idle locked/unlocked
+sessions send no background protection requests. Public status reads remain
+on demand. Deploy the updated API and broker together on both servers; the peer
+and iOS APIs are unchanged, so no mobile build is required.
+
+Five new regressions cover a simulated 24 hours without idle sends; retry
+backoff/coalescing, its five-minute cap and reset after successful delivery;
+authenticated Unix notification streaming without age/remote-activity echoes;
+control-UID authorization; and automatic activity/lock delivery across two nodes.
+The end-to-end test exceeds the old five-second polling interval with an unlocked
+session and keeps the stream open beyond shortened 100 ms client/server timeouts.
+Existing offline lock/unlock, durable generation, stale-command, restart fencing
+and vault-inactivity tests pass with the race detector. `go vet ./...` passes.
+
+The broader `go test ./...` run has ten media/archive fixture failures. The same
+ten tests fail identically on unchanged HEAD using a temporary Go overlay:
+missing FFmpeg/previews, older distro rclone logging, media disk-reserve limits
+and archive mount-unavailable results. These are outside the changed protection
+path; the complete media integration suite was not verified in this environment.
+Verification used the existing VM development image with three GiB/no swap,
+two CPUs, 256 PIDs, no external network and a two-GiB disk-backed scratch ceiling.
+The test container, baseline overlay, caches, scratch mount and backing were
+removed and exact paths checked absent; VM free disk is 94 GiB. No application
+image, mobile build, deployment or production change was performed.
+
 ## Native background song transitions — December 5, 2026
 
 Build 66's handoff stopped one player and created another after an end callback.

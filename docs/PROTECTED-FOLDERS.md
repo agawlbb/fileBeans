@@ -2,10 +2,28 @@
 
 The explicitly configured VPS/Pi group uses one Lock/Unlock command and one
 hour of inactivity across protected file activity on either server. The broker
-retains enforcement when the client closes or the API is unavailable. A ten-second
-coordination allowance accommodates the existing five-second watcher/poll cadence.
-Directory polling, peer status/heartbeats and private cache activity do not reset
-the deadline; imported activity is never re-exported as local activity.
+retains its own timeout enforcement when the client closes or the API is
+unavailable. A ten-second coordination allowance accommodates the local
+five-second filesystem watcher cadence and notification delivery. Directory
+reads, status requests and private cache activity do not reset the deadline;
+imported activity is never re-exported as local activity.
+
+Protection synchronization is event-driven. An authenticated local Unix-socket
+stream (`GET /v1/protection-events`, control UID only) supplies an initial broker
+snapshot and then reports local activity sequences, state transitions and lock
+generation changes. Time passing and imported activity produce no notifications.
+The stream has no heartbeat or periodic reconnect. The API sends one peer request
+per exchange, importing the peer snapshot returned with its acknowledgment.
+Settled locked and unlocked sessions generate no background protection traffic.
+Explicit client status reads still contact the peer on demand.
+
+Only undelivered notifications retry, after 5, 10, 20, 40, 80 and 160 seconds,
+then at most once per five minutes. Further changes coalesce into the latest
+snapshot without resetting that delay. Successful delivery stops the retry
+timer. API/broker startup or recovery of a broken local stream initiates one
+reconciliation; durable lock generations recover missed locks after restart.
+An API restart can recover an active broker's latest activity, while a broker
+restart remains locked. No recovery key or executable unlock is queued.
 
 Both APIs configure `protectionSync` with matching `group`, their local `name`,
 the existing `peer` ID, `peerName`, and a separate shared `key`. Addresses/TLS
@@ -32,7 +50,9 @@ commands coordinate the group while retaining their list response. The private
 peer route requires the separate group credential and configured member/group;
 normal API and archive credentials do not authorize it. Internal snapshots carry
 local activity sequence/age and effective session age, without paths or keys.
-API and broker builds must both be updated before enabling the group configuration.
+Deploy the updated API and broker together on each member: the event-driven API
+requires the broker's local event route. The peer wire format and client API are
+unchanged; no iOS build is required for this change.
 
 # Experimental protected folders
 

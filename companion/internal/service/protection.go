@@ -42,6 +42,7 @@ func (b *mountBroker) protectionStatus() protectionStatus {
 	return protectionStatus{"error"}
 }
 func (b *mountBroker) lockAll() error {
+	defer b.protectionChanged()
 	var result error
 	// Keep the location key until the last private mount has closed.
 	ids := make([]string, 0, len(b.registry.Entries))
@@ -62,6 +63,7 @@ func (b *mountBroker) lockAll() error {
 	return result
 }
 func (b *mountBroker) unlockAll(key []byte) error {
+	defer b.protectionChanged()
 	if time.Since(b.consumerReady) >= 15*time.Second {
 		return errVault
 	}

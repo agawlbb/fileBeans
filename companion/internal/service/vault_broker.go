@@ -511,6 +511,7 @@ func (b *mountBroker) statuses() []BrokerVault {
 }
 
 func (b *mountBroker) publish() error {
+	defer b.protectionChanged()
 	vaults := b.statuses()
 	active := vaults[:0]
 	for _, v := range vaults {

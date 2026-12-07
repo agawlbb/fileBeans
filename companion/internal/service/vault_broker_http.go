@@ -257,12 +257,16 @@ func (b *mountBroker) handler() http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		isGlobal := strings.HasPrefix(r.URL.Path, "/v1/protection/")
 		isLegacy := strings.HasPrefix(r.URL.Path, "/v1/vaults/") && protectionAction(r.URL.Path) != ""
-		if r.URL.Path == "/v1/protection-session" {
+		if r.URL.Path == "/v1/protection-session" || r.URL.Path == "/v1/protection-events" {
 			if uid != b.config.ControlUID {
 				fail(w, ErrAuthorization)
 				return
 			}
-			b.protectionSyncHTTP(w, r)
+			if r.URL.Path == "/v1/protection-events" {
+				b.protectionEvents(w, r)
+			} else {
+				b.protectionSyncHTTP(w, r)
+			}
 			return
 		}
 		if r.Method == "POST" && (isGlobal || isLegacy) {
@@ -351,6 +355,7 @@ func RunVaultBroker(ctx context.Context, configPath string) error {
 	}
 	server := &http.Server{Handler: b.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: 60 * time.Second, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 4096,
+		BaseContext: func(net.Listener) context.Context { return ctx },
 		ConnContext: brokerPeerContext}
 	done := make(chan struct{})
 	go func() {

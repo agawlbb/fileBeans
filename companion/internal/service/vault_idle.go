@@ -102,6 +102,7 @@ func (w *vaultIdleWatch) expired(now time.Time) bool {
 
 // Called under the broker mutex, just like manual mount transitions.
 func (b *mountBroker) pollIdleVaults(watches map[string]*vaultIdleWatch, now time.Time) {
+	defer b.protectionChanged()
 	open := map[string]bool{}
 	for _, v := range b.registry.Entries {
 		state := b.manager.find(v.ID)
