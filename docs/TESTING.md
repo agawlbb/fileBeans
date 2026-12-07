@@ -1,5 +1,15 @@
 ## Event-driven protection synchronization — December 7, 2026
 
+The subsequently requested rollout passed the complete service suite in the exact
+VPS runtime with its existing FFmpeg and pinned rclone, the repository fixtures
+and a read-only test-only procps helper. It ran offline at 2 GiB/no swap/two CPUs/
+512 PIDs with eight-GiB bounded scratch. The ten initial media/archive failures
+below were environment-specific and are cleared by this packaged run. VPS and
+Pi deployment, live automatic lock-generation delivery, a 20-second silent broker
+event stream, authentication and empty queues passed. Aggregate Pi network traffic
+continued; no claim of zero DNS/all-network traffic was made. All rollout scratch
+and test fixtures were removed; see RELEASING.md for exact identities and cleanup.
+
 The five-second peer poll is replaced by local broker change notifications and
 delivery retries. Each broker retains local timeout enforcement. The API imports
 the peer's acknowledgment snapshot in the same request; idle locked/unlocked

@@ -1,3 +1,60 @@
+## Event-driven protection synchronization — deployed December 7, 2026
+
+Finished and verified. Source `ec2821018c7d5706f23ac7d70a495dbb82747f73`,
+infrastructure pins `42f4736`, is deployed on VPS and Pi. Five-second protection
+polling is replaced by local broker notifications, with retries only while a
+change is undelivered. Each broker retains its local timeout and durable lock
+generations; no unlock material is queued. The client API is unchanged and no
+mobile build was needed. TestFlight remains 0.1.0 (67).
+
+VPS image `filebeans-api:ec28210-protection-events` runs manifest
+`sha256:ac498f8f43ad7bf23bf47d93450a394863f6ea0c50bd2e408054cd3b004aad48`,
+config `sha256:eacdc10f0adce6108b1f4237eb3ac45561717e66c6b6132da042237ad9de0b89`.
+The received image-stream SHA-256 matched
+`61adca7540147692235b4d402170ab491077b29e168f1eaf247e6ab5d8454300`.
+Prepared/deployed API and broker SHA-256 values match:
+`7544ebbbf6fdc583c400b3fc2ee7aeb9b1c21917e90830883ff1e039ddce3a71`
+and `8b7d53036e77960f7d84c2431730fb652a1a3c71fab1c34b5e309277bfade067`.
+The existing runtime filesystem, rclone/gocryptfs hashes, supervisor, resource
+limits, private mounts and configuration are preserved. The container started
+at 19:29:48 UTC with zero restarts/OOM events. All fourteen unrelated VPS
+container identities/start times and three private configuration hashes match.
+
+Pi app/tag 0.1.8 repulled the VM-prepared image, manifest
+`sha256:a7d33ef9339378bbd37f823e4f1d278de77a0d374f0885206d7283e81c386e2a`,
+config `sha256:1e7583349ecfe811d733537572ba27b4b6489be178ade95d6416b18a1bfe3a47`.
+Packaged ARM64 API/broker SHA-256 values are
+`4f14f23b1cc66260283307c5cd99ca9c00a7f10cef27213369ec05cc0cd02b16`
+and `42f5288ca1fe777d87e230ed2943cde00d8b2547c79498ad13edb7cd2376b228`.
+Supervisor's forced reinstall uses the prebuilt image; no Pi compilation or
+SSH-access expansion occurred. The command's client timed out, so its outcome
+was resolved through app state, empty Supervisor jobs, startup logs at 19:31:35
+UTC and public checks, without replaying it. HA remains healthy/supported;
+startup confirms 512 MiB/no swap/one CPU/128 processes and the existing TLS
+identity. Current registry has five referenced blobs / 100,248,322 bytes.
+
+The complete Go service suite passes offline in the exact packaged VPS runtime
+under 2 GiB/no swap/two CPUs/512 PIDs, with a read-only test-only procps helper
+and bounded disk scratch. This resolves the preceding environment-only media
+fixture failures. Prior focused protection/idle race checks and vet passed.
+Both public servers pass identity, authentication/anonymous-denial, locked-group
+and empty archive-queue checks. A lock-generation change submitted directly to
+the already-locked VPS broker reached Pi automatically and settled there, proving
+the event-delivery path without a direct peer Lock command. The live broker
+event stream stayed silent for 20 seconds afterward. Aggregate Pi network counts
+still increased; this does not establish zero host DNS/network traffic. Separate
+archive-policy mirroring retains its existing 30-second loop. Actual unlocked
+file activity remains covered by regressions; no user recovery key was used.
+
+All task staging is removed and exact paths checked absent: VM
+`.build/protection-deploy`, `.build/protection-builder`, both dot-prefixed `.ext4`
+backings, namespace device/mount, exports, base runtime, test helpers and caches.
+The local verification image is removed; the VM builder is stopped with its
+original shared state restored. VPS `.next` files and drain, superseded API
+image, and old unreferenced Pi manifest/config are removed. Current operational
+image layers and all user data remain. VM/VPS free disk is 94/33 GiB. No task
+artifact, deployment or app build remains pending.
+
 ## Native background song transitions — TestFlight 67, December 5, 2026
 
 Finished and verified. Released **0.1.0 (67)** from

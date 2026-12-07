@@ -1,5 +1,27 @@
 # Permanent independent VPS and Pi servers
 
+## Event-driven protected sessions — December 7, 2026
+
+Source `ec28210` is deployed on VPS and Pi with updated API and broker binaries.
+Pi keeps app/tag 0.1.8 and now runs manifest
+`sha256:a7d33ef9339378bbd37f823e4f1d278de77a0d374f0885206d7283e81c386e2a`.
+The existing runtime/tools, configuration, TLS identity and 512 MiB/no-swap/
+one-CPU/128-process boundary remain. Supervisor repulled the prepared image;
+there was no Pi build or SSH-access change. HA remains healthy/supported.
+
+Protection coordination now sends change notifications and retries undelivered
+state with backoff. Local timeout enforcement remains in each broker. Both
+servers are locked with empty archive queues. A local VPS broker lock-generation
+change reached Pi automatically and settled; the live broker event stream stayed
+silent for 20 seconds afterward. This verifies protection notifications, not
+the absence of other background networking; archive-policy mirroring is separate.
+Unlocked file activity passes regressions without using a user recovery key.
+
+Current registry has five referenced blobs / 100,248,322 bytes. The old manifest
+and unreferenced config, superseded VPS image, deployment drain and all VM task
+scratch/exports/caches were removed. No app build or deployment remains pending.
+See RELEASING.md for complete image identities and verification evidence.
+
 ## Media editing rollout — December 3, 2026
 
 Source `becfedb` is deployed on VPS and Pi with the updated isolated media worker;
