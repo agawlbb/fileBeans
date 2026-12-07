@@ -1,5 +1,18 @@
 # Permanent independent VPS and Pi servers
 
+## Idle workers — December 7, 2026
+
+Source `200b211` is deployed on both servers; Pi app/tag remains 0.1.8 with
+manifest `sha256:ae21d816615d3c5667b0434bce4056c72af916a1cbb9eb8608fdea639b27a8d1`.
+Empty workers sleep on changes; persisted retries/retention keep local deadlines.
+Archive policy mirrors send changes and retry until acknowledgment. The Pi
+completed an ordinary copy in 2.697 seconds after submission and its test fixture
+was purged. Auth, identity, locked protection and empty archive queues pass. HA is
+healthy/supported with existing TLS identity and 512 MiB/no-swap/one-CPU/128-process
+limits. No Pi compilation, SSH change or mobile build. Full deployment identities,
+VPS idle DNS verification and cleanup are in RELEASING.md above the earlier rollout.
+
+
 ## Event-driven protected sessions — December 7, 2026
 
 Source `ec28210` is deployed on VPS and Pi with updated API and broker binaries.

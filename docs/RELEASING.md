@@ -1,3 +1,71 @@
+## Idle worker and DNS correction — deployed December 7, 2026
+
+Finished and verified. Source `200b211a57ddeda00540870244c74190e10508bd`,
+infrastructure pins `918026b`, is deployed on VPS and Pi. The earlier protection
+change did not remove the independent worker/database polling responsible for
+remaining DNS activity. Before this correction, the VPS namespace resolved
+`database-mariadb-1` and reopened database connections repeatedly while empty.
+
+Copy, dataset, edit, archive, discovery, thumbnail and maintenance workers now
+wake on committed work, native filesystem mutations or broker changes. Saved
+retry/quiet-period/retention deadlines retain local timers. A private marker wakes
+other APIs sharing state; startup scans recover saved work. Idle advisory leases
+send no SQL pings; ownership is checked before dispatch and during active work.
+The pool reuses its existing five-connection ceiling. Archive policy mirrors skip
+acknowledged identical data, retry failed delivery and resend after peer restart;
+explicit repair still works and identical Pi replays do not rewrite rows.
+
+The full service suite passes offline in the exact production runtime; focused
+worker/protection races and vet pass. Regressions include six simulated idle hours,
+lost lease, commit/dispatch races, filesystem read/cache exclusion and moves,
+startup/follower submission, saved deadlines, pool reuse and mirror replay/retry.
+Live synthetic copies completed in 1.748 seconds on VPS and 2.697 seconds on Pi;
+fixtures were purged and absence verified. Both public identities/authentication,
+locked protection and empty archive queues pass. Fifteen unrelated container
+identities/start times and three private configuration hashes match preflight.
+
+VPS image `filebeans-api:200b211-idle-events` has manifest
+`sha256:e5d66f687e9085354a69763df714264308601e3eabd0d881a12316fe9c91c8b8`,
+config `sha256:73284d5ed023ba06676388bfd791cc100177db7dcad14596aaadb480cb73df97`.
+Received archive SHA-256 matched
+`6b09d5669e15f63c4aa589368ee3af3f3109d4ed519cb666827ded3ca2d9bb79`.
+Running API/broker hashes match the VM build:
+`ddc6299b6c81b3b6416b4b9104eadb35a312037716f503a30ddc2fd43b512681`
+and `edab70bbb3502bf797dafc02b71dc0ff34d8d6e60f71f09a862b3a191b578d4b`.
+Started 20:49:34 UTC; zero restarts/OOM. Existing runtime, private mounts and
+2 GiB/no swap/128 PID/shares1024/no CPU quota policy are preserved.
+
+Pi app/tag 0.1.8 now has manifest
+`sha256:ae21d816615d3c5667b0434bce4056c72af916a1cbb9eb8608fdea639b27a8d1`,
+config `sha256:a3b2e2f5ed495edf058083c1c26c3c80a972dc550922734d6a6423c91b987266`.
+ARM64 API/broker hashes:
+`62405f7cbb31ec6da54b2ed7b44e96efee2781ac2109478604b80efdbe3d921f`
+and `93f566e179e2ed45e4e6d8c531aba7d8d88a79835ae02e888e16fff6c01a4e9d`.
+Supervisor forced the prepared-image repull; its client timed out, so completion
+was established by started app, empty jobs, new startup at 20:50:26 and live
+operations, without replaying the write. HA is healthy/supported; startup confirms
+512 MiB/no swap/one CPU/128 processes and unchanged TLS identity. No Pi build,
+access change, schema migration or mobile build. TestFlight remains (67).
+
+A 200-second metadata-only VPS namespace capture (20:51:42–20:55:02 UTC)
+observed no DNS or new database connections/polling. Existing transport keepalive
+packets and four database lifetime-expiry closes remain; this is not a claim of
+zero host networking. Peer HTTP connections closed without the old 30-second
+mirror requests. No packet payloads, capture files or monitoring were installed.
+
+A separate 60-second counted capture after final API checks reported zero DNS
+packets, zero database connection starts and zero database payload packets; its
+16 packets were transport-only, with zero capture drops.
+
+The exact VPS .next files/drain, superseded ec28210 API image and old Pi manifest/
+unreferenced config are removed after dependency checks. Current layers/data and
+scheduled backups remain. VM test/preparation containers, local runtime image,
+exports, contexts, helpers, caches, namespace mount/device and both approved
+8 GiB filesystems/backings (.build/idle-workers, .build/idle-workers-builder,
+.build/.idle-workers.ext4, .build/.idle-workers-builder.ext4) are verified absent.
+The VM builder is stopped with original shared state restored. VM/VPS free disk
+94/33 GiB; no disposable task artifact, deployment or app build remains pending.
+
 ## Event-driven protection synchronization — deployed December 7, 2026
 
 Finished and verified. Source `ec2821018c7d5706f23ac7d70a495dbb82747f73`,

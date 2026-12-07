@@ -16,6 +16,11 @@ startup recovery and follower submission. Archive mirrors skip acknowledged
 unchanged payloads, preserve explicit repair, retry failed delivery and resend
 after a peer boot change; identical replays do not rewrite Pi rows.
 
+Full service suite passes in the exact offline production runtime; focused races
+and vet pass. Live VPS/Pi copy wake, auth/identity/locked group and empty queues
+pass. The metadata-only idle VPS capture observed no DNS or database polling;
+ordinary transport keepalives remain. See RELEASING.md for capture window and pins.
+
 ## Event-driven protection synchronization — December 7, 2026
 
 The subsequently requested rollout passed the complete service suite in the exact
