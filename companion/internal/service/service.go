@@ -13,6 +13,8 @@ import (
 )
 
 type Service struct {
+	workInit            sync.Once
+	work                *workerEvents
 	protectionLocalTest func(*protectionSyncCommand) (protectionSyncSnapshot, error)
 	protectionSyncMu    sync.Mutex
 	piBulk              sync.Mutex
@@ -64,6 +66,7 @@ func New(c Config) (*Service, error) {
 	return &Service{config: c, db: d, vaults: v}, nil
 }
 func (s *Service) Close() {
+	s.events().running.Store(false)
 	if s.vaults != nil {
 		s.vaults.close()
 	}
@@ -98,6 +101,11 @@ func MigrateConfig(c Config) error {
 	return e
 }
 func (s *Service) Run(ctx context.Context) {
+	s.events().running.Store(true)
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	watchDone := make(chan struct{})
+	go func() { defer close(watchDone); s.watchWorkerSources(watchCtx) }()
+	defer func() { stopWatch(); <-watchDone }()
 	go s.protectionSyncLoop(ctx)
 	if s.config.SQLite != "" {
 		s.runSQLite(ctx)
@@ -126,22 +134,14 @@ func (s *Service) Run(ctx context.Context) {
 func (s *Service) loop(ctx context.Context, lease *sql.Conn) {
 	workerCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if lease != nil {
+		workerCtx = context.WithValue(workerCtx, workerLeaseKey{}, &workerLease{conn: lease, cancel: cancel, changed: make(chan struct{}, 1)})
+	}
 	heartbeatDone := make(chan struct{})
 	go func() {
 		defer close(heartbeatDone)
-		for workerCtx.Err() == nil {
-			if lease == nil {
-				<-workerCtx.Done()
-				return
-			}
-			probe, stop := context.WithTimeout(workerCtx, 5*time.Second)
-			e := lease.PingContext(probe)
-			stop()
-			if e != nil {
-				cancel()
-				return
-			}
-			wait(workerCtx, time.Second)
+		if w, ok := workerCtx.Value(workerLeaseKey{}).(*workerLease); ok {
+			w.monitor(workerCtx)
 		}
 	}()
 	defer func() { cancel(); <-heartbeatDone }()
@@ -155,27 +155,31 @@ func (s *Service) loop(ctx context.Context, lease *sql.Conn) {
 	datasetDone := make(chan struct{})
 	go func() {
 		defer close(datasetDone)
-		for ctx.Err() == nil && s.config.Profile != "pi" {
-			if !s.datasetWorker(ctx) {
-				wait(ctx, time.Second)
-			}
+		if s.config.Profile != "pi" {
+			s.runWorker(ctx, workDataset, func(ctx context.Context) time.Time {
+				if s.datasetWorker(ctx) {
+					return time.Now()
+				}
+				return s.jobDeadline("dataset")
+			})
 		}
 	}()
 	defer func() { cancel(); <-datasetDone }()
 	editDone := make(chan struct{})
 	go func() {
 		defer close(editDone)
-		for ctx.Err() == nil {
-			if !s.mediaEditWorker(ctx) {
-				wait(ctx, time.Second)
+		s.runWorker(ctx, workEdit, func(ctx context.Context) time.Time {
+			if s.mediaEditWorker(ctx) {
+				return time.Now()
 			}
-		}
+			return s.jobDeadline(mediaEditKind)
+		})
 	}()
 	defer func() { cancel(); <-editDone }()
 	maintenanceDone := make(chan struct{})
 	go func() { defer close(maintenanceDone); s.maintenance(ctx) }()
 	defer func() { cancel(); <-maintenanceDone }()
-	for ctx.Err() == nil {
+	s.runWorker(ctx, workCopy, func(ctx context.Context) time.Time {
 		s.mu.Lock()
 		data, e := s.operationRecords("copy", true)
 		var selected *Job
@@ -196,18 +200,21 @@ func (s *Service) loop(ctx context.Context, lease *sql.Conn) {
 		s.mu.Unlock()
 		if selected != nil {
 			if s.piWait(ctx) != nil {
-				return
+				return time.Time{}
 			}
 			s.runJob(ctx, selected)
-		} else {
-			wait(ctx, time.Second)
+			return time.Now()
 		}
-	}
+		if e != nil {
+			return time.Now().Add(5 * time.Second)
+		}
+		return s.jobDeadline("copy")
+	})
 }
 
 // Maintenance is independent of the serial copy worker, including long transfers.
 func (s *Service) maintenance(ctx context.Context) {
-	for ctx.Err() == nil {
+	s.runWorker(ctx, workMaintenance, func(ctx context.Context) time.Time {
 		s.vaultGate.RLock()
 		s.mu.Lock()
 		for _, root := range s.config.Roots {
@@ -228,8 +235,8 @@ func (s *Service) maintenance(ctx context.Context) {
 		}
 		s.mu.Unlock()
 		s.vaultGate.RUnlock()
-		wait(ctx, time.Hour)
-	}
+		return s.maintenanceDeadline()
+	})
 }
 
 func wait(ctx context.Context, d time.Duration) {

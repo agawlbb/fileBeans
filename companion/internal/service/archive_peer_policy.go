@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -33,6 +35,12 @@ func (s *Service) archiveMirrorHandler(next http.Handler) http.Handler {
 	})
 }
 func (s *Service) syncArchiveMirrors(ctx context.Context) error {
+	return s.sendArchiveMirrors(ctx, false)
+}
+func (s *Service) syncArchiveMirrorChanges(ctx context.Context) error {
+	return s.sendArchiveMirrors(ctx, true)
+}
+func (s *Service) sendArchiveMirrors(ctx context.Context, changedOnly bool) error {
 	if s.config.Profile == "pi" {
 		return nil
 	}
@@ -48,7 +56,7 @@ func (s *Service) syncArchiveMirrors(ctx context.Context) error {
 	if _, e := s.archivePolicyLinks(); e != nil {
 		return e
 	}
-	rows, e := s.db.QueryContext(ctx, "SELECT id,kind,state,request_key,body FROM fb_operations WHERE kind IN ('archiveLink','archivePolicy')")
+	rows, e := s.db.QueryContext(ctx, "SELECT id,kind,state,request_key,body FROM fb_operations WHERE kind IN ('archiveLink','archivePolicy') ORDER BY id")
 	if e != nil {
 		return e
 	}
@@ -101,10 +109,32 @@ func (s *Service) syncArchiveMirrors(ctx context.Context) error {
 			if e = validateArchiveMirrors(selected); e != nil {
 				return e
 			}
+			payload, err := json.Marshal(selected)
+			if err != nil {
+				return err
+			}
+			digest := sha256.Sum256(payload)
+			cache := s.events()
+			key := p.ID + ":" + source
+			cache.mirrorMu.Lock()
+			previous, known := cache.mirrors[key]
+			boot := cache.peerBoot
+			cache.mirrorMu.Unlock()
+			if changedOnly && known && previous == digest {
+				continue
+			}
 			remote := archivePeerRoot{peer: p, source: source}
 			if e = remote.callContext(ctx, archivePeerRequest{Operation: "mirrors", Owner: s.config.ServerID, Records: selected}, nil); e != nil {
 				return e
 			}
+			cache.mirrorMu.Lock()
+			if cache.peerBoot == boot {
+				if cache.mirrors == nil {
+					cache.mirrors = make(map[string][32]byte)
+				}
+				cache.mirrors[key] = digest
+			}
+			cache.mirrorMu.Unlock()
 		}
 	}
 	return nil
@@ -197,10 +227,17 @@ func (s *Service) applyArchiveMirrors(in archivePeerRequest) error {
 			return e
 		}
 	}
+	changed := len(obsolete) > 0
 	for _, record := range in.Records {
-		if _, e = tx.Exec("INSERT INTO fb_operations(id,kind,state,body) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,body=excluded.body WHERE fb_operations.kind=excluded.kind", record.ID, record.Kind, record.State, []byte(record.Body)); e != nil {
+		var result sql.Result
+		if result, e = tx.Exec("INSERT INTO fb_operations(id,kind,state,body) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,body=excluded.body WHERE fb_operations.kind=excluded.kind AND (fb_operations.state<>excluded.state OR fb_operations.body<>excluded.body)", record.ID, record.Kind, record.State, []byte(record.Body)); e != nil {
 			return e
 		}
+		count, _ := result.RowsAffected()
+		changed = changed || count > 0
 	}
-	return tx.Commit()
+	if e = tx.Commit(); e == nil && changed {
+		s.recordsChanged("archivePolicy")
+	}
+	return e
 }

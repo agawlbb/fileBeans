@@ -1,3 +1,21 @@
+## Idle worker notifications — December 7, 2026
+
+The remaining API workers now subscribe before checking the durable journal and
+sleep when it is empty. Source changes use inotify (excluding reads and private
+thumbnail/vault/staging directories); a private state marker wakes a second API
+sharing the journal. Broker status changes wake protection-dependent work. Saved
+retry, archive quiet-period, trash and temporary-credential deadlines remain local
+timers. Startup scans recover persisted work. Advisory lease pings occur before
+dispatch and while processing, with no idle SQL heartbeat. The five-connection
+pool retains burst connections instead of discarding them after each pass.
+
+Regressions cover six simulated idle hours without SQL/pings, wake and return to
+sleep, lease loss before dispatch, commits during dispatch, saved deadlines,
+connection reuse, native reads/cache exclusion/directory moves/cancellation,
+startup recovery and follower submission. Archive mirrors skip acknowledged
+unchanged payloads, preserve explicit repair, retry failed delivery and resend
+after a peer boot change; identical replays do not rewrite Pi rows.
+
 ## Event-driven protection synchronization — December 7, 2026
 
 The subsequently requested rollout passed the complete service suite in the exact

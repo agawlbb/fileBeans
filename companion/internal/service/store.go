@@ -97,12 +97,7 @@ func openDB(dsn string) (*sql.DB, error) {
 		return nil, e
 	}
 	d := sql.OpenDB(&capacityConnector{Connector: connector})
-	d.SetMaxOpenConns(5)
-	// Each worker process reserves a lease connection; queries share the rest.
-	// Keep one warm query connection, releasing spare burst capacity promptly.
-	d.SetMaxIdleConns(1)
-	d.SetConnMaxIdleTime(30 * time.Second)
-	d.SetConnMaxLifetime(time.Minute * 3)
+	configureDatabasePool(d)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	e = d.PingContext(ctx)
@@ -111,6 +106,16 @@ func openDB(dsn string) (*sql.DB, error) {
 		return nil, e
 	}
 	return d, nil
+}
+
+func configureDatabasePool(d *sql.DB) {
+	d.SetMaxOpenConns(5)
+	// Each worker process reserves a lease connection; queries share the rest.
+	// Reuse the bounded burst pool instead of resolving/reopening connections
+	// whenever concurrent workers finish. Idle workers do not issue queries.
+	d.SetMaxIdleConns(5)
+	d.SetConnMaxIdleTime(0)
+	d.SetConnMaxLifetime(time.Minute * 3)
 }
 
 // Connection limits are temporary capacity pressure. Wait for a slot rather
@@ -147,6 +152,9 @@ func (s *Service) save(id, kind, state string, v any) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_, e = s.db.ExecContext(ctx, "UPDATE fb_operations SET state=?,body=? WHERE id=? AND kind=?", state, b, id, kind)
+	if e == nil {
+		s.recordsChanged(kind)
+	}
 	return e
 }
 func (s *Service) insert(id, kind, state, key string, v any) error {
@@ -164,6 +172,9 @@ func (s *Service) insert(id, kind, state, key string, v any) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_, e = s.db.ExecContext(ctx, "INSERT INTO fb_operations(id,kind,state,request_key,body) VALUES(?,?,?,?,?)", id, kind, state, k, b)
+	if e == nil {
+		s.recordsChanged(kind)
+	}
 	return e
 }
 func (s *Service) read(id, kind string, v any) error {

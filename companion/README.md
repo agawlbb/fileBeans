@@ -28,11 +28,14 @@ another API connection for its job lock, requiring five combined to allow both
 processes to keep querying. Concurrent foreground requests and background
 checkpoints can benefit from more, so retain the five-per-process burst ceiling
 (ten combined); this is a limit, not an allocation or measured requirement.
-Each pool retains at most one idle connection and expires it after 30 seconds
-without use. Expect roughly four open connections during routine worker polling,
-versus up to six with the previous default of two idle connections per process.
-Disabled processes consume none. These counts cover FileBeans, not a separate
-MakeLORA application's pool or other applications sharing the database server.
+Each pool reuses up to five connections, with no idle expiry and the existing
+three-minute maximum lifetime. Idle workers sleep on journal/filesystem/protection
+notifications; a timer is armed only for existing retry or retention deadlines.
+The reserved API lease is validated before dispatch and monitored during active
+work. It sends no SQL heartbeat while idle. Archive policy mirrors send on change
+and peer restart, with retries only until acknowledgment. Disabled processes
+consume no connections. These counts cover FileBeans, not a separate MakeLORA
+application's pool or other applications sharing the database server.
 Query results and the vault-record migration transaction close on exit; reviewed
 media and transfer paths do not retain pooled SQL connections while processing.
 This budget is a source audit, not a live database measurement.

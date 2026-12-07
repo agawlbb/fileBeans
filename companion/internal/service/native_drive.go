@@ -218,7 +218,11 @@ func (s *Service) saveNativeGoogle(connection string, grant Google, deadline int
 	if e != nil {
 		return e
 	}
-	return privateJSON(filepath.Join(dir, id+".json"), nativeDriveCredential{deadline, grant.Account, sealed})
+	e = privateJSON(filepath.Join(dir, id+".json"), nativeDriveCredential{deadline, grant.Account, sealed})
+	if e == nil {
+		s.recordsChanged("copy")
+	}
+	return e
 }
 func (s *Service) nativeGoogle(connection string) (Google, int64, error) {
 	id, e := nativeCredentialID(connection)

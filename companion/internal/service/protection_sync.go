@@ -130,6 +130,9 @@ func (s *Service) protectionPeer(ctx context.Context, cmd *protectionSyncCommand
 	if err == nil && (result.Group != c.Group || result.Server != c.Peer) {
 		err = ErrUnsafe
 	}
+	if err == nil {
+		s.observeWorkerPeer(result)
+	}
 	return result, err
 }
 func (s *Service) protectionPeerRoutes(mux *http.ServeMux) {
@@ -150,6 +153,9 @@ func (s *Service) protectionPeerRoutes(mux *http.ServeMux) {
 			return
 		}
 		result, err := s.localProtectionSession(&msg.Command)
+		if err == nil && msg.Command.Remote != nil {
+			s.observeWorkerPeer(*msg.Command.Remote)
+		}
 		msg.Command.Key = ""
 		if err != nil {
 			fail(w, err)

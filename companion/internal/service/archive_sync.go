@@ -57,7 +57,7 @@ type archiveTask struct {
 }
 
 func (s *Service) archiveWriter() *Service {
-	return &Service{config: s.config, db: s.db, vaults: s.vaults, archiveTrusted: true}
+	return &Service{config: s.config, db: s.db, vaults: s.vaults, archiveTrusted: true, work: s.events()}
 }
 func (s *Service) archiveTasks() ([]archiveTask, error) {
 	if s.db == nil {
@@ -577,11 +577,19 @@ func (s *Service) archiveSyncLoop(ctx context.Context) {
 	if !s.config.Filesystem.Enabled {
 		return
 	}
+	mirrorDone := make(chan struct{})
 	go func() {
-		for ctx.Err() == nil {
-			_ = s.syncArchiveMirrors(ctx)
-			wait(ctx, 30*time.Second)
-		}
+		defer close(mirrorDone)
+		delay := 5 * time.Second
+		s.runWorker(ctx, workMirrors, func(ctx context.Context) time.Time {
+			if err := s.syncArchiveMirrorChanges(ctx); err != nil {
+				due := time.Now().Add(delay)
+				delay = min(delay*2, 5*time.Minute)
+				return due
+			}
+			delay = 5 * time.Second
+			return time.Time{}
+		})
 	}()
 	// A slow backup transfer must not block checks for other ready filenames.
 	encodeDone := make(chan struct{})
@@ -589,13 +597,13 @@ func (s *Service) archiveSyncLoop(ctx context.Context) {
 	go func() { defer close(encodeDone); s.archiveEncodeLoop(ctx) }()
 	go func() {
 		defer close(discoverDone)
-		for ctx.Err() == nil {
+		s.runWorker(ctx, workDiscover, func(ctx context.Context) time.Time {
 			s.discoverArchiveMedia(ctx)
-			wait(ctx, time.Minute)
-		}
+			return time.Time{}
+		})
 	}()
-	defer func() { <-encodeDone; <-discoverDone }()
-	for ctx.Err() == nil {
+	defer func() { <-mirrorDone; <-encodeDone; <-discoverDone }()
+	s.runWorker(ctx, workArchive, func(ctx context.Context) time.Time {
 		tasks, e := s.archiveTasks()
 		if e == nil {
 			nextBackups := map[string]bool{}
@@ -604,7 +612,7 @@ func (s *Service) archiveSyncLoop(ctx context.Context) {
 					nextBackups[j.ID] = true
 				}
 				if ctx.Err() != nil {
-					return
+					return time.Time{}
 				}
 				if j.Kind == "ingest" && (j.State == "waiting" || j.State == "publishing" || j.State == "cleanup") {
 					continue
@@ -614,8 +622,12 @@ func (s *Service) archiveSyncLoop(ctx context.Context) {
 				}
 				if j.Kind == "trash" && j.State == "paired" {
 					var t Trash
-					if s.read(j.TrashID, "trash", &t) == nil && t.State != "retained" {
-						j.Next = 0
+					if s.read(j.TrashID, "trash", &t) == nil {
+						if t.State != "retained" {
+							j.Next = 0
+						} else if t.EditPending || t.Expires > time.Now().Unix() {
+							continue
+						}
 					}
 				}
 				if j.Next > time.Now().Unix() && !(nextBackups[j.ID] && !seenBackups[j.ID]) {
@@ -630,14 +642,14 @@ func (s *Service) archiveSyncLoop(ctx context.Context) {
 			}
 			seenBackups = nextBackups
 		}
-		wait(ctx, 5*time.Second)
-	}
+		return s.archiveDeadline(false)
+	})
 }
 func (s *Service) archiveEncodeLoop(ctx context.Context) {
 	// Retry interrupted publications once after startup/unlock, rather than
 	// leaving their originals hidden for an old network backoff interval.
 	seenPublishing := map[string]bool{}
-	for ctx.Err() == nil {
+	s.runWorker(ctx, workEncode, func(ctx context.Context) time.Time {
 		tasks, e := s.archiveTasks()
 		if e == nil {
 			nextPublishing := map[string]bool{}
@@ -651,7 +663,7 @@ func (s *Service) archiveEncodeLoop(ctx context.Context) {
 			s.archiveCanStart(ctx, recovering)
 			for _, j := range tasks {
 				if ctx.Err() != nil {
-					return
+					return time.Time{}
 				}
 				if j.State == "waiting" && s.archiveDraining() {
 					continue
@@ -666,8 +678,47 @@ func (s *Service) archiveEncodeLoop(ctx context.Context) {
 			}
 			seenPublishing = nextPublishing
 		}
-		wait(ctx, 5*time.Second)
+		return s.archiveDeadline(true)
+	})
+}
+
+func (s *Service) archiveDeadline(encode bool) time.Time {
+	tasks, err := s.archiveTasks()
+	if err != nil {
+		return time.Now().Add(5 * time.Second)
 	}
+	var due time.Time
+	for _, j := range tasks {
+		if j.Kind == "drift" {
+			continue
+		}
+		encoding := j.Kind == "ingest" && (j.State == "waiting" || j.State == "publishing" || j.State == "cleanup")
+		if encoding != encode {
+			continue
+		}
+		if encode && s.archiveDraining() {
+			continue
+		}
+		next := time.Unix(j.Next, 0)
+		if j.State == "paired" {
+			if j.Kind != "trash" {
+				continue
+			}
+			var t Trash
+			if s.read(j.TrashID, "trash", &t) != nil {
+				next = time.Now().Add(time.Minute)
+			} else if t.State == "retained" {
+				if t.EditPending {
+					continue
+				}
+				if expiry := time.Unix(t.Expires, 0); expiry.After(next) {
+					next = expiry
+				}
+			}
+		}
+		due = sooner(due, next)
+	}
+	return due
 }
 
 func (s *Service) archiveDraining() bool {
@@ -822,6 +873,9 @@ func (s *Service) discoverArchiveMedia(ctx context.Context) {
 func (s *Service) removeArchiveTask(j *archiveTask) error {
 	s.archiveEpoch.Add(1)
 	_, e := s.db.Exec("DELETE FROM fb_operations WHERE id=? AND kind=?", j.ID, archiveTaskKind)
+	if e == nil {
+		s.recordsChanged(archiveTaskKind)
+	}
 	return e
 }
 func (s *Service) runArchiveTask(ctx context.Context, j *archiveTask) error {

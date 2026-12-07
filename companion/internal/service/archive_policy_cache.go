@@ -114,6 +114,7 @@ func (s *Service) cachedArchivePolicies() ([]ArchiveLink, error) {
 		if _, err := s.db.Exec("UPDATE fb_operations SET body=? WHERE id=? AND kind='archivePolicy' AND body=?", update.after, update.id, update.before); err != nil {
 			return nil, err
 		}
+		s.recordsChanged("archivePolicy")
 	}
 	s.cacheArchivePolicies(recovered)
 	return links, nil
@@ -141,7 +142,9 @@ func (s *Service) cacheArchivePolicies(links []ArchiveLink) {
 		if e != nil {
 			continue
 		}
-		_, _ = s.db.Exec(s.sqlDialect("INSERT INTO fb_operations (id,kind,state,body) VALUES (?,'archivePolicy','ready',?) ON DUPLICATE KEY UPDATE body=VALUES(body)"), id, encoded)
+		if _, err := s.db.Exec(s.sqlDialect("INSERT INTO fb_operations (id,kind,state,body) VALUES (?,'archivePolicy','ready',?) ON DUPLICATE KEY UPDATE body=VALUES(body)"), id, encoded); err == nil {
+			s.recordsChanged("archivePolicy")
+		}
 	}
 }
 

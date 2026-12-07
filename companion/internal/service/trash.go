@@ -215,6 +215,7 @@ func (s *Service) reconcileTrash() {
 		if json.Unmarshal(b, &t) != nil {
 			continue
 		}
+		before := t
 		s.cleanupFinishedTrash(t)
 		if t.State == "purged" || t.State == "restored" || t.State == "missing" {
 			continue
@@ -257,8 +258,10 @@ func (s *Service) reconcileTrash() {
 				t.State = "missing"
 			}
 		}
-		if e = s.save(t.ID, "trash", t.State, t); e != nil {
-			return
+		if t != before {
+			if e = s.save(t.ID, "trash", t.State, t); e != nil {
+				return
+			}
 		}
 		if t.State == "purging" || (t.State == "retained" && t.Expires <= time.Now().Unix()) {
 			_ = s.purge(&t)

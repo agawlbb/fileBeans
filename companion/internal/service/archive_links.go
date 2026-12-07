@@ -306,6 +306,7 @@ func (s *Service) archiveRoutes(mux *http.ServeMux) {
 			return
 		}
 		_, _ = s.db.Exec("DELETE FROM fb_operations WHERE id=? AND kind='archivePolicy'", "policy-"+link.ID)
+		s.recordsChanged("archiveLink")
 		w.WriteHeader(204)
 	})
 }

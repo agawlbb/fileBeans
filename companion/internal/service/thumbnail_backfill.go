@@ -19,11 +19,11 @@ func (s *Service) thumbnailBackfill(ctx context.Context) {
 		return
 	}
 	wait(ctx, 10*time.Second)
-	for ctx.Err() == nil {
+	s.runWorker(ctx, workThumbnails, func(ctx context.Context) time.Time {
 		counts := s.thumbnailBackfillPass(ctx)
 		log.Printf("VPS thumbnail backfill: cached=%d generated=%d unavailable=%d", counts.cached, counts.generated, counts.unavailable)
-		wait(ctx, 15*time.Minute)
-	}
+		return time.Time{}
+	})
 }
 
 type thumbnailBackfillCounts struct{ cached, generated, unavailable int }
