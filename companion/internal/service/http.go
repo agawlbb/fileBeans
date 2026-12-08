@@ -87,7 +87,7 @@ func (s *Service) Handler() http.Handler {
 		features := []string{"publicHostingV1", "protectedFolderMoves", "crossDriveMoves", "driveWrite", "driveDestinations", "driveUploads", "driveThumbnails", "driveMedia", "nativeDriveTransfersV1", "normalization"}
 		if s.config.Filesystem.Enabled {
 			features = append(features, "archiveSyncV1")
-			features = append(features, "archiveLinksV1", "archiveReadOnlyV1", "archiveCachedThumbnailsV1", "filenameStemsV1", "filesystemV1", "resumableUploadsV1", "datasetMediaV1", "datasetOriginalsV1")
+			features = append(features, "archiveLinksV1", "archiveReadOnlyV1", "archiveCachedThumbnailsV1", "filenameStemsV1", "filesystemV1", "resumableUploadsV1", "datasetMediaV1", "datasetOriginalsV1", "datasetEventsV1")
 		}
 		if s.config.Profile == "pi" {
 			features = []string{"filesystemV1", "resumableUploadsV1", "filenameStemsV1", "protectedFolderMoves", "crossDriveMoves", "driveWrite", "driveDestinations", "driveUploads", "driveThumbnails", "driveMedia", "nativeDriveTransfersV1", "peerTransfersV1"}
@@ -649,6 +649,12 @@ func (s *Service) Handler() http.Handler {
 		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if subtle.ConstantTimeCompare([]byte(token), []byte(s.config.Token)) != 1 {
 			reply(w, 401, map[string]string{"error": "Authentication required"})
+			return
+		}
+		// Authenticate above before opening any persistent dataset connection.
+		// The feed contains no file/job contents and must not pin an unlocked vault.
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/datasets/events" && s.config.Filesystem.Enabled {
+			s.datasetEvents(w, r)
 			return
 		}
 		if r.URL.Path != "/v1/fs/session" && !strings.HasPrefix(r.URL.Path, "/v1/vaults") && !strings.HasPrefix(r.URL.Path, "/v1/protection") {

@@ -10,6 +10,29 @@ Drive exists only in the main iOS app, never in its Apple File Provider catalog.
 No live deployment, Google consent, database provisioning, or Apple build is
 performed by these files.
 
+## Dataset change notifications
+
+Filesystem-enabled APIs advertise `datasetEventsV1` and accept authenticated
+WebSocket upgrades at `GET /v1/datasets/events`. The existing server bearer token
+is required before dispatch; browser origins must match the request host. The
+transport uses the current stable Gorilla WebSocket 1.5.3 (registry checked
+December 8, 2026).
+
+Each connection immediately receives `{"type":"datasets_changed"}`, then another
+invalidation when the existing dataset journal signals a change. This bounded,
+coalesced feed contains no job IDs, paths, captions, or protected records. Clients
+reload only the jobs they already track through the normal vault-checked HTTP API.
+Reconnect always sends a fresh invalidation; no replay log or SQL polling is
+needed. Slow writes have a ten-second deadline. Pings maintain connection health;
+notifications and pings do not renew vault activity, hold a vault read lock, or
+retain a database connection. MakeLORA maintains this server connection even
+without foreground app clients. No FileBeans iOS changes or app build are needed.
+
+`TestDatasetEventsAuthenticationAndOrigin` and
+`TestDatasetEventsSnapshotIdleMutationAndReconnect` cover rejected credentials and
+origins, initial delivery, idle silence, journal wakeup, unlocked vault gates and
+reconnection. Deploy the API before enabling MakeLORA's event service.
+
 ## Configuration and installation
 
 ### Database connection budget
