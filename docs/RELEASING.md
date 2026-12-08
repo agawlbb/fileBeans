@@ -1,3 +1,31 @@
+## MakeLORA dataset notifications — VPS deployed December 8, 2026
+
+Server rollout finished and verified from `1eb68f5`. The existing FileBeans
+runtime was preserved and only `/filebeans` replaced. Current image
+`filebeans-api:1eb68f5-makelora-events` has manifest
+`sha256:6d6bc34ab1c0af53fbe91945f748b50400a8e4d9d4b91aae3ea92f3d72204fc4`,
+config `sha256:92229f7ee24ad4bae114ba45d984c5f35d99571778e281bb927500d0cf97f65e`.
+Its VM-prepared stream SHA-256
+`8f1c65e5b382bdfc8fe6ca6f7cbedf790049a8cab8cd789b6ace2a098031b964`
+matched before activation. API binary SHA-256 is
+`bb7238c2577199ef8a40527492b6f318430ae11ca5d8d93e41762d8d5645a535`.
+Broker/rclone/gocryptfs hashes match the previous deployed runtime. No FileBeans
+schema, private setting, Pi runtime or mobile app changed.
+
+The full service suite passes offline in the exact image with CPU/memory/process
+and disk-scratch bounds; optional FUSE/SQL cases remain opt-in. This includes the
+critical rclone error test, whose default VM-tool mismatch remains environment
+specific. Live `datasetEventsV1`, authenticated feed snapshot and pushed private
+journal invalidation pass. MakeLORA now opens a TLS subscription only inside a
+foreground PHP request watching a pending export; the former permanent
+subscription/container is removed. This correction reuses this deployed passive
+feed without rebuilding FileBeans. Anonymous access is denied. Existing resource limits,
+private configuration fingerprints, and fourteen unrelated container identities
+are preserved; zero restart/OOM events. The superseded `200b211-idle-events` VPS
+image was removed after verifying it had no remaining container references.
+MakeLORA's app release is tracked in its own RELEASE.md; no FileBeans app build is
+required for these server notifications.
+
 ## Idle worker and DNS correction — deployed December 7, 2026
 
 Finished and verified. Source `200b211a57ddeda00540870244c74190e10508bd`,
