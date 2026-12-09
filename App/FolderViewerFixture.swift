@@ -7,21 +7,28 @@ struct FolderViewerFixture: View {
     @State private var session: FolderViewerSession?
     var body: some View {
         Button("Open Viewer") {
-            if ProcessInfo.processInfo.arguments.contains("--folder-viewer-video-test") {
+            let arguments = ProcessInfo.processInfo.arguments
+            let casting = arguments.contains("--folder-viewer-cast-test")
+            let audio = arguments.contains("--folder-viewer-audio-test")
+            let connection = Connection(name: "Fixture", url: URL(string: "https://fixture.invalid")!)
+            if arguments.contains("--folder-viewer-video-test") || audio {
+                let name = audio ? "background-audio.m4a" : "playback-probe.mp4"
                 let configuration = URLSessionConfiguration.ephemeral
                 configuration.protocolClasses = [FolderVideoProtocol.self]
-                let client = FilesystemClient(connection: Connection(name: "Fixture", url: URL(string: "https://fixture.invalid")!),
+                let client = FilesystemClient(connection: connection,
                                               token: "synthetic-token", configuration: configuration)
-                let file = FolderViewerFile(id: "video", name: "playback-probe.mp4", media: true) {
-                    let request = try await client.streamRequest(source: "disk", path: "/playback-probe.mp4")
-                    return .movie(Movie(name: "playback-probe.mp4",
-                                        stream: MediaStream(client: client, request: request, name: "playback-probe.mp4")))
+                let castSource = casting ? CastSource(connection: connection, source: "disk", path: "/" + name, revision: nil) : nil
+                let file = FolderViewerFile(id: audio ? "audio" : "video", name: name, media: true, audio: audio, castSource: castSource) {
+                    let request = try await client.streamRequest(source: "disk", path: "/" + name)
+                    return .movie(Movie(name: name,
+                                        stream: MediaStream(client: client, request: request, name: name), isAudio: audio))
                 }
                 session = FolderViewerSession(files: [file], selected: file.id)
                 return
             }
             let files = [("first.png", UIColor.blue), ("second.png", UIColor.red), ("third.png", UIColor.green)].map { name, color in
-                FolderViewerFile(id: name, name: name) {
+                let castSource = casting ? CastSource(connection: connection, source: "disk", path: "/" + name, revision: nil) : nil
+                return FolderViewerFile(id: name, name: name, castSource: castSource) {
                     // The expansion regression needs a height-limited image;
                     // a width-limited photo can retain its visible size in both modes.
                     let size = ProcessInfo.processInfo.arguments.contains("--folder-viewer-tall-photo-test")
@@ -50,7 +57,9 @@ private final class FolderVideoProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         do {
-            guard let url = Bundle.main.url(forResource: "playback-probe", withExtension: "mp4"),
+            let path = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value
+            let audio = path == "/background-audio.m4a"
+            guard let url = Bundle.main.url(forResource: audio ? "background-audio" : "playback-probe", withExtension: audio ? "m4a" : "mp4"),
                   let range = request.value(forHTTPHeaderField: "Range") else { throw URLError(.badURL) }
             let content = try Data(contentsOf: url)
             let bounds = range.dropFirst(6).split(separator: "-")
@@ -58,7 +67,7 @@ private final class FolderVideoProtocol: URLProtocol {
                   start >= 0, start < content.count else { throw URLError(.badServerResponse) }
             let end = min(requestedEnd, start + 32767, content.count - 1)
             let response = HTTPURLResponse(url: request.url!, statusCode: 206, httpVersion: "HTTP/1.1", headerFields: [
-                "Content-Type": "video/mp4", "Content-Range": "bytes \(start)-\(end)/\(content.count)"
+                "Content-Type": audio ? "audio/mp4" : "video/mp4", "Content-Range": "bytes \(start)-\(end)/\(content.count)"
             ])!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: content.subdata(in: start..<end + 1))

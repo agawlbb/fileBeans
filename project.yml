@@ -46,7 +46,7 @@ targets:
         PROVISIONING_PROFILE_SPECIFIER: $(APP_PROFILE_UUID)
     dependencies:
       - package: GoogleCast
-        product: GoogleCastStatic
+        product: GoogleCastDynamic
       - target: QuantumFileProvider
       - target: FileBeansShare
   QuantumFileProvider:

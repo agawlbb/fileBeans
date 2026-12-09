@@ -37,6 +37,40 @@ final class FolderViewerGestureTests: XCTestCase {
         XCTAssertTrue(app.buttons["Open Viewer"].waitForExistence(timeout: 5))
     }
 
+    func testCastPickerOpensFromVideoAndCanReopen() {
+        assertCastPicker(arguments: ["--folder-viewer-video-test"])
+    }
+
+    func testCastPickerOpensFromMusicAndCanReopen() {
+        assertCastPicker(arguments: ["--folder-viewer-audio-test"])
+    }
+
+    func testCastPickerOpensFromPhotoAndCanReopen() {
+        assertCastPicker(arguments: [])
+    }
+
+    private func assertCastPicker(arguments: [String], file: StaticString = #filePath, line: UInt = #line) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--folder-viewer-gesture-test", "--folder-viewer-cast-test"] + arguments
+        app.launch()
+        app.buttons["Open Viewer"].tap()
+        for _ in 0..<2 {
+            let castButton = app.buttons["Cast"]
+            XCTAssertTrue(castButton.waitForExistence(timeout: 15), file: file, line: line)
+            castButton.tap()
+            // Exercise the real SDK startup. The older fixture never provided
+            // castSource, so prior UI checks could not reach this first-tap path.
+            let permission = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
+            if permission.waitForExistence(timeout: 2) { permission.tap() }
+            let picker = app.navigationBars["Casting"]
+            XCTAssertTrue(picker.waitForExistence(timeout: 15), "Cast SDK startup must leave the picker open", file: file, line: line)
+            XCTAssertEqual(app.state, .runningForeground, file: file, line: line)
+            picker.buttons["Done"].tap()
+            XCTAssertTrue(castButton.waitForExistence(timeout: 5), file: file, line: line)
+        }
+    }
+
     private func playbackValue(_ key: String, probe: XCUIElement) -> String? {
         probe.label.split(separator: ";").first { $0.hasPrefix(key + "=") }
             .map { String($0.dropFirst(key.count + 1)) }
