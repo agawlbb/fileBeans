@@ -1399,3 +1399,16 @@ with two CPUs, 1 GiB memory/swap and a dedicated 2 GiB disk-backed scratch ceili
 The disposable container, scratch mount and `.build/cast-verification` backing
 were removed after checks; no task artifacts remain. No deployment, receiver
 registration, iOS build/XCTest run or physical Chromecast check was performed.
+
+Apple validation48331422688 passed on standard xcode-27 for release source
+e853632: 216 distinct unit tests and six UI tests. Both CastImageTests pass on
+their first execution. The pre-existing normalized-HEVC seek test exceeded its
+ten-second seek expectation once and passed its configured retry (217 unit
+executions total); no unresolved test failures remain. Signed archive48331430075
+also passes with registered receiver5B0E6624. Initial compile diagnostics exposed
+the SDK's renamed Swift delegate methods; the release source uses the imported
+names and hides casting when existing server capabilities omit castingV1.
+The raw successful simulator artifact16301591250 and superseded cancelled-run
+artifact16300690673 were reviewed through CI diagnostics and removed; no local
+result bundle was downloaded. Physical Chromecast privacy/idle checks remain
+manual; XCTest does not emulate receiver firmware or the TV panel.
