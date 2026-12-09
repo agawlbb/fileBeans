@@ -1,26 +1,36 @@
-## Cast picker startup repair — TestFlight69 pending, December 9, 2026
+## Cast picker startup repair — TestFlight69 upload pending, December 9, 2026
 
-The reported build68 crash occurs when tapping the visible TV icon.
-Candidate source a8fa1c995196cf2629a418b7a3e9315ddfac98b2 uses the pinned
-GoogleCastDynamic4.8.6 product, direct GoogleCast module imports and explicit
-GoogleCast framework linkage in app/tests. The former static integration
-omitted required linker setup. SDK startup remains lazy; explicit discovery
-and receiver clearing behavior are preserved. No current phone exception
-is available through Apple feedback.
+Source a8fa1c995196cf2629a418b7a3e9315ddfac98b2 corrects the incomplete
+Cast SDK integration behind the reported TV-button crash in build68:
+GoogleCastDynamic4.8.6 with its resources, direct GoogleCast module imports
+and explicit framework links for app/test consumers. SDK startup remains lazy;
+discovery and receiver privacy behavior are preserved. The exact phone
+exception is unavailable through Apple feedback.
 
 [Native validation48386266573](https://github.com/agawlbb/fileBeans/actions/runs/48386266573)
-and [signed build48386272567](https://github.com/agawlbb/fileBeans/actions/runs/48386272567)
-are running on standard xcode-27. Delivery remains pending native regressions,
-signed-package checks, upload, Apple processing and existing Joe-group access.
+passes **217 unit/nine UI tests**, all first attempts. The real picker opens
+and reopens from music, video and photos; creating the coordinator leaves
+GCKCastContext uninitialized. No retries or unresolved failures.
 
-Earlier simulator attempts exposed missing direct Cast-class linkage when
-the SDK package is shared by app and test targets. Direct module imports
-alone did not correct the linker invocation; both targets now explicitly
-link GoogleCast.framework. No new runtime cases have passed yet.
-Reviewed failure results16316392597/16324490871/16327161156 and superseded
-signed candidates16316405256/16325780794 were removed. No local IPA/result
-bundle or server deployment; the public hosting access rollout below remains
-current.
+[Signed build48386272567](https://github.com/agawlbb/fileBeans/actions/runs/48386272567)
+passes archive/export and credential cleanup on standard xcode-27.
+Bounded in-memory inspection verifies direct GoogleCast dylib loading,384 UI
+resources, receiver5B0E6624, two extension identities and three distribution
+profiles. IPA SHA-256
+e2d51dcc9b1b76df85378d1de4a5f9565b13901e1b483c9a5b0c107b246db097;
+ZIP SHA-256
+3ae90f5dfea983f3dde623be33731332d71a0855ad236adc9f8bb851113099a6.
+
+[Retained-package upload48392265220](https://github.com/agawlbb/fileBeans/actions/runs/48392265220)
+passed preflight and is waiting for standard macos-15 capacity.
+No additional compilation is needed. TestFlight69 publication remains pending
+upload, Apple VALID/IN_BETA_TESTING and existing Joe-group access verification.
+Signed artifact16324973966 is retained solely for that pending delivery; remove
+after successful verification or abandonment. Reviewed successful simulator
+artifact16327238314 and all superseded candidates/failure results are deleted.
+No IPA/result bundle was saved locally. No server rollout; the newer public
+hosting access logging deployment below remains current.
+Physical Chromecast playback/privacy/idle acceptance remains manual.
 
 ## Public hosting access logging — VPS deployed December 9, 2026
 
