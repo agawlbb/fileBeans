@@ -1462,3 +1462,13 @@ linker/resource setup; the dynamic product packages its own framework/resources.
 No current phone crash trace was available, so the exact reported exception
 has not been confirmed. Lazy initialization, explicit discovery, receiver
 clearing and server behavior are unchanged.
+
+Signed archive/export48367013614 and source/config checks (105 Swift files)
+pass. Initial simulator compilation48367006671 required the new unit-test
+target to explicitly link GoogleCastDynamic; test-only source7bce8bc corrects
+that dependency. Rerun48370856221 attempts1/2 failed hosted acquisition
+after15minutes each, before executing steps. The new runtime cases have not
+executed, so first-tap/reopen and idle assertions remain unverified.
+No successful simulator result or TestFlight69 release is claimed.
+The reviewed compile-failure artifact was deleted; no result bundle was
+downloaded. Physical Chromecast privacy/idle acceptance remains manual.
