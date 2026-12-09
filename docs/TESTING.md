@@ -1444,3 +1444,21 @@ Source verification and the requested VPS rollout are finished and verified.
 The additive migration and five live public request/access-row checks passed;
 synthetic files/rows were removed. See the December 9 public hosting entry in
 RELEASING.md. No requested deployment or iOS app build remains pending.
+
+## Cast picker startup regression — December 9, 2026
+
+The reported TestFlight68 failure occurs when tapping the visible TV button.
+Earlier viewer fixtures supplied no castSource and could not reach SDK startup.
+The DEBUG fixture now provides casting-enabled music, video and photo entries;
+three UI cases tap the real Cast control, assert the app remains foreground
+with the Casting panel visible, dismiss, then reopen it. They exercise SDK
+initialization and reuse without connecting to a receiver or real server.
+CastStartupTests separately verifies that creating the coordinator leaves
+GCKCastContext uninitialized.
+
+Source b2f9534 switches the same pinned SDK4.8.6 from GoogleCastStatic to
+GoogleCastDynamic. The former integration omitted Google's required static
+linker/resource setup; the dynamic product packages its own framework/resources.
+No current phone crash trace was available, so the exact reported exception
+has not been confirmed. Lazy initialization, explicit discovery, receiver
+clearing and server behavior are unchanged.

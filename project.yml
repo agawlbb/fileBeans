@@ -79,6 +79,8 @@ targets:
     sources: [Tests]
     dependencies:
       - target: myFiles
+      - package: GoogleCast
+        product: GoogleCastDynamic
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
