@@ -7,6 +7,7 @@ final class BrowserModel: ObservableObject {
     @Published var error: String?
     @Published var canCreateProtectedFolder = false
     @Published var canHost = false
+    @Published var canCast = false
     @Published var canLinkArchive = false
     @Published var canEditMedia = false
     @Published var sourceScope = "/"
@@ -61,6 +62,7 @@ final class BrowserModel: ObservableObject {
                     self.canLinkArchive = caps?.features?.contains("archiveLinksV1") == true
                     self.canEditMedia = caps?.features?.contains("mediaEditsV1") == true
                     self.canHost = caps?.features?.contains("publicHostingV1") == true
+                    self.canCast = caps?.features?.contains("castingV1") == true
                     self.canCreateProtectedFolder = protection?.state == "unlocked"
                         && caps?.features?.contains("protectedFoldersCreate") == true
                     let jobs = try? await transferJobs

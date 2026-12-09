@@ -13,7 +13,7 @@ private struct CastGrant: Decodable {
 
 /// Constructing the model does not initialize the SDK, scan, or contact a server.
 @MainActor
-final class CastCoordinator: NSObject, ObservableObject, GCKSessionManagerListener, GCKDiscoveryManagerListener, GCKGenericChannelDelegate {
+final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSessionManagerListener, @preconcurrency GCKDiscoveryManagerListener, @preconcurrency GCKGenericChannelDelegate {
     static let shared = CastCoordinator()
     static let namespace = "urn:x-cast:com.filebeans.media"
     @Published var devices: [GCKDevice] = []
@@ -94,9 +94,9 @@ final class CastCoordinator: NSObject, ObservableObject, GCKSessionManagerListen
         guard let discovery = context?.discoveryManager else { return }
         devices = (0..<discovery.deviceCount).map { discovery.device(at: $0) }
     }
-    @objc(didInsertDevice:atIndex:) func inserted(_ device: GCKDevice, at index: UInt) { refreshDevices() }
-    @objc(didRemoveDevice:atIndex:) func removed(_ device: GCKDevice, at index: UInt) { refreshDevices() }
-    @objc(didUpdateDevice:atIndex:) func updated(_ device: GCKDevice, at index: UInt) { refreshDevices() }
+    func didInsert(_ device: GCKDevice, at index: UInt) { refreshDevices() }
+    func didRemove(_ device: GCKDevice, at index: UInt) { refreshDevices() }
+    func didUpdate(_ device: GCKDevice, at index: UInt) { refreshDevices() }
     func connect(_ device: GCKDevice) {
         guard !busy else { return }; lastDevice = device; busy = true; status = "Connecting…"; error = nil
         if context?.sessionManager.startSession(with: device) != true { busy = false; error = "Unable to connect."; return }
@@ -221,7 +221,7 @@ final class CastCoordinator: NSObject, ObservableObject, GCKSessionManagerListen
             }
         }
     }
-    func castChannel(_ channel: GCKGenericChannel, didReceiveTextMessage message: String, withNamespace protocolNamespace: String) {
+    func cast(_ channel: GCKGenericChannel, didReceiveTextMessage message: String, withNamespace protocolNamespace: String) {
         guard let data = message.data(using:.utf8), let payload = try? JSONSerialization.jsonObject(with:data) as? [String:Any], let type = payload["type"] as? String else { return }
         if type == "loaded", payload["requestId"] as? String == pendingLoad {
             deadline?.cancel(); deadline = nil; pendingLoad = nil; busy = false; loadedForEpoch = true; status = "Casting"
