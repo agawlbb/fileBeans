@@ -1,26 +1,26 @@
 ## Cast picker startup repair — TestFlight69 pending, December 9, 2026
 
 The reported build68 crash occurs when tapping the visible TV icon.
-Candidate source e312c5e4f33c6ae442ba1303983983de569c7600 uses the pinned
-GoogleCastDynamic4.8.6 product with direct GoogleCast module imports in app
-and tests. The prior static integration omitted required linker setup.
-Lazy SDK startup, explicit discovery and receiver privacy behavior are preserved.
-No current phone exception is available through Apple feedback.
+Candidate source a8fa1c995196cf2629a418b7a3e9315ddfac98b2 uses the pinned
+GoogleCastDynamic4.8.6 product, direct GoogleCast module imports and explicit
+GoogleCast framework linkage in app/tests. The former static integration
+omitted required linker setup. SDK startup remains lazy; explicit discovery
+and receiver clearing behavior are preserved. No current phone exception
+is available through Apple feedback.
 
-[Native validation48382425748](https://github.com/agawlbb/fileBeans/actions/runs/48382425748)
-and [signed build48382432191](https://github.com/agawlbb/fileBeans/actions/runs/48382432191)
-are running on standard xcode-27. Delivery remains pending until native
-regressions, signed-package inspection, upload, Apple processing and existing
-Joe-group access are verified.
+[Native validation48386266573](https://github.com/agawlbb/fileBeans/actions/runs/48386266573)
+and [signed build48386272567](https://github.com/agawlbb/fileBeans/actions/runs/48386272567)
+are running on standard xcode-27. Delivery remains pending native regressions,
+signed-package checks, upload, Apple processing and existing Joe-group access.
 
-Earlier validation48367006671 lacked a test-target SDK link. Run48370856221
-attempts1/2 could not acquire a hosted runner; attempt3 exposed the Swift
-package wrapper's missing direct Cast-class linkage when shared by app/tests.
-Direct imports of the GoogleCast binary module correct that linkage.
-No new runtime cases have passed yet. Superseded signed artifact16316405256
-and reviewed compile-failure artifacts16316392597/16324490871 were removed.
-No local IPA/result bundle or server deployment; the public hosting access
-logging rollout below remains current.
+Earlier simulator attempts exposed missing direct Cast-class linkage when
+the SDK package is shared by app and test targets. Direct module imports
+alone did not correct the linker invocation; both targets now explicitly
+link GoogleCast.framework. No new runtime cases have passed yet.
+Reviewed failure results16316392597/16324490871/16327161156 and superseded
+signed candidates16316405256/16325780794 were removed. No local IPA/result
+bundle or server deployment; the public hosting access rollout below remains
+current.
 
 ## Public hosting access logging — VPS deployed December 9, 2026
 
