@@ -1,3 +1,40 @@
+## Chromecast server deployed; app release in progress — December 9, 2026
+
+VPS deployment is finished and verified. Server source `226558e` runs as
+`filebeans-api:226558e-casting`, manifest
+`sha256:21e7d34192f3a78fde789df368b09312ee334f33a1942b91330ab14acaf5a00a`,
+config `sha256:e58e1e4901d8211b194074490349d866587af255fe44af9da2f202dedc197ea4`.
+VM export SHA-256:
+`b9976781efa7f07cf20de426797b95570343381e0d2b1522f4ad809ddbcc0c83`.
+Prepared/deployed API SHA-256:
+`a8dd6953866a93a2684b60dee765c5d4cf948f98c20f82f930b92b573ce446b8`.
+
+The VM image reuses the prior production filesystem. Broker, rclone and
+gocryptfs hashes match preflight. All effective Compose settings except the API
+image, both private configuration fingerprints and fourteen unrelated running
+container identities/start times were preserved. API remains 2 GiB/no swap,
+128 PIDs, shares1024/no CPU quota, with zero restarts/OOM. No schema or Pi change.
+
+Live HTTPS identity/casting capability, receiver assets, anonymous denial,
+video/image grants, byte ranges, CORS, revocation and unchanged source-image
+bytes pass. Synthetic fixtures/grants are gone. Focused tests pass with race
+detection and inside the exact packaged runtime. The bundled receiver is at
+https://files.coffeybean.com/companion/cast/receiver/index.html .
+Registered receiver ID `5B0E6624` is configured in app source `c5357cc`.
+
+Apple validation `48329295361` and signed build68 `48330583325` are in progress.
+No upload, Apple processing or physical-device acceptance is yet claimed.
+Receiver publication/device registration is managed in the owner's Google
+console. An unpublished receiver requires a registered test Chromecast.
+
+Cleanup: VM `.build/cast-release`, `.build/cast-release-builder`, both matching
+dot-prefixed ext4 backings, task containers, runtime export, local image, test
+binaries/caches and temporary mount-view duplicate are absent. VM builder is
+stopped with shared cache restored. VPS `.next-casting`, export container and
+superseded `1eb68f5-makelora-events` image are absent; no archive was staged
+there. VM137 GiB/VPS33 GiB free. App delivery and real-device privacy/idle tests
+remain pending; see docs/FILESYSTEM-API.md and docs/TESTING.md.
+
 ## MakeLORA dataset notifications — VPS deployed December 8, 2026
 
 Server rollout finished and verified from `1eb68f5`. The existing FileBeans
