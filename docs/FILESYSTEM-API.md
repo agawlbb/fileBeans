@@ -611,13 +611,14 @@ passes. The worker does not copy thumbnails to archives or synchronize media.
 ## Chromecast casting
 
 `castingV1` is advertised when the filesystem API is enabled. Casting does not
-use public-hosting records and rejects Drive, protected folders (including
-unlocked folders), internal paths and symlinks. No original is modified.
+use public-hosting records. It accepts unlocked protected folders through existing
+read guards and rejects Drive, locked folders, internal paths and symlinks. No
+original is modified.
 
 - `POST /v1/cast/sessions`: authenticated JSON `{source,path,revision}` for an
   audio/video file. Returns `{id,mediaPath,revokePath,contentType,expires}`.
 - `POST /v1/cast/sessions?image=true&source=...&path=...&revision=...`:
-  authenticated JPEG upload for that ordinary source image; at most 2 MiB and
+  authenticated JPEG upload for that readable source image; at most 2 MiB and
   1280 × 720. The app supplies an orientation-corrected casting-only rendition.
 - `DELETE /v1/cast/sessions/{id}`: authenticated, idempotent revocation.
 - `GET|HEAD /cast/media/{id}/{token}`: capability-authorized, no-store media with

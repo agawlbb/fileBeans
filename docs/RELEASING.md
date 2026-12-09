@@ -1,3 +1,44 @@
+## Protected casting and app launch URI — December 9, 2026
+
+Implementation source d969ca09867d0d0b603dcc05ee50fb4c47f3cafc adds protected
+image/audio/video casting, receiver-only activity through existing dataset
+activity while that cast is loaded, and launch-only filebeans://. Existing read
+guards, manual locking, icon clearing and media privacy deadlines are preserved.
+No new timer/network work for ordinary casts or an unused casting feature.
+
+Server/receiver deployment finished and verified: infrastructure dc56b03,
+filebeans-api:d969ca0-protected-cast, manifest
+sha256:6e4d99615ce6de1607c865f273aa6aecb3ae1e2783dea6dee8e977950a021b27,
+config sha256:1a61909352dc3f575604515963f00479014d6433929b7acf5ea8c7c5d6df6240.
+Archive SHA256994f99abd1e48c7be11a5eead35e2ead8ddb8f94c130c9171ac7a9a7c1a38144;
+running API ad4450213211b36585b4f0d1f4a613c33a796240fa2fc2c8af9d6ae2bb75c379.
+All6,883 checked runtime files, broker/encryption tools, private settings,
+HostConfig/mounts and14 other containers preserved; zero restarts/OOM.
+Public HTTPS auth/capabilities/receiver assets, audio/video ranges and revocation
+pass; synthetic files/grants removed. FUSE Go race checks and13 receiver tests
+cover actual protected media, lock denial, no persistent lease and activity
+cancellation. Production protected data remained locked.
+
+Signed build70 run48429533727 passes on standard xcode-27; native validation
+48429528079 and upload are pending. In-memory inspection confirms filebeans://,
+existing GoogleOAuth scheme, receiver5B0E6624, direct GoogleCast dylib, app/two
+extensions and three distribution profiles. IPA8,246,291 bytes,
+SHA2565d42d82f86260f14db708a98e72c87e8d4266d7abcfa7c65216bb5679545916e.
+Artifact ZIP SHA256423fd575ed4762cc781220adac0d07cb5fba936064cd263de4f132d93f5aa747.
+Retain signed artifact16347111351 only until successful verified delivery.
+
+Owner console action: publish Custom Receiver5B0E6624 unlisted, with receiver URL
+https://files.coffeybean.com/companion/cast/receiver/index.html, iTunes6835142643,
+Bundle ID com.agawlbb.myfiles, launch URI filebeans://, List on Google properties
+unchecked. No authenticated console control is available here; publication is
+not yet verified. Physical casting/TV power-cycle acceptance remains manual.
+
+Temporary VPS candidate/drain/export container and old unreferenced API image
+are removed. Exact VM .build/protected-cast and protected-cast-builder, their
+8GiB ext4 backings/loop mounts, disposable caches/fixtures/exports and local images
+are absent. Shared builder restored/stopped; permanent tools/credentials preserved.
+VM137GiB free/about2.9GiB available memory. No IPA was saved locally.
+
 ## Cast picker startup repair — TestFlight 69 delivered, December 9, 2026
 
 Requested release finished and verified: **0.1.0 (69)** is available to the
