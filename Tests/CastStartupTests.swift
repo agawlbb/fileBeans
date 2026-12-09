@@ -1,5 +1,5 @@
 import XCTest
-import GoogleCastDynamic
+import GoogleCast
 @testable import myFiles
 
 @MainActor

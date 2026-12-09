@@ -1,7 +1,7 @@
 import SwiftUI
 import AVFoundation
 import UniformTypeIdentifiers
-import GoogleCastDynamic
+import GoogleCast
 
 private struct CastGrant: Decodable {
     let id: String
