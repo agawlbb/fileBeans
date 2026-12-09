@@ -466,7 +466,9 @@ struct BrowserView: View {
         viewer = FolderViewerSession(files: files.map { file in
             let audio = BrowserMedia.isAudio(name: file.file.name, type: file.file.type)
             let media = BrowserMedia.isMedia(name: file.file.name, type: file.file.type)
-            return FolderViewerFile(id: file.id, name: file.file.name, media: media, audio: audio) {
+            return FolderViewerFile(id: file.id, name: file.file.name, media: media, audio: audio,
+                castSource: (media || UTType(filenameExtension: (file.file.name as NSString).pathExtension)?.conforms(to: .image) == true) && file.protection == nil && model.parentProtection == nil && !protected(file)
+                    ? CastSource(connection: connection, source: file.source, path: file.file.path, revision: file.file.revision) : nil) {
                 if media {
                     let request = try await client.streamRequest(source: file.source, path: file.file.path)
                     return .movie(Movie(name: file.file.name,

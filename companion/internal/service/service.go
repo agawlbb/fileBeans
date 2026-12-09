@@ -13,6 +13,7 @@ import (
 )
 
 type Service struct {
+	cast                castStore
 	workInit            sync.Once
 	work                *workerEvents
 	protectionLocalTest func(*protectionSyncCommand) (protectionSyncSnapshot, error)
@@ -66,6 +67,7 @@ func New(c Config) (*Service, error) {
 	return &Service{config: c, db: d, vaults: v}, nil
 }
 func (s *Service) Close() {
+	s.cast.close()
 	s.events().running.Store(false)
 	if s.vaults != nil {
 		s.vaults.close()

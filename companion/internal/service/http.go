@@ -96,7 +96,7 @@ func (s *Service) Handler() http.Handler {
 			}
 		}
 		if s.config.Filesystem.Enabled {
-			features = append(features, "mediaEditsV1")
+			features = append(features, "mediaEditsV1", "castingV1")
 			features = append(features, "filesystemReadSessionV1")
 		}
 		if s.config.ProtectionSync != nil {
@@ -609,6 +609,7 @@ func (s *Service) Handler() http.Handler {
 	})
 	s.hostingRoutes(mux)
 	public := http.NewServeMux()
+	s.castRoutes(mux, public)
 	public.HandleFunc("GET /h/{id}/{filename}", s.publicHosting)
 	s.archiveRoutes(mux)
 	s.archiveSyncRoutes(mux)
@@ -636,7 +637,7 @@ func (s *Service) Handler() http.Handler {
 			w.Write([]byte("Google Drive connected. Return to fileBeans."))
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, "/h/") {
+		if strings.HasPrefix(r.URL.Path, "/h/") || strings.HasPrefix(r.URL.Path, "/cast/") {
 			s.vaultGate.RLock()
 			defer s.vaultGate.RUnlock()
 			public.ServeHTTP(w, r)

@@ -607,3 +607,69 @@ until a later pass; nothing is unlocked automatically. Trash, internal caches,
 symlinks, Samba sources and linked Archive trees are excluded. Directory depth
 and traversal work are bounded; unsupported/rendering failures retry on later
 passes. The worker does not copy thumbnails to archives or synchronize media.
+
+## Chromecast casting (source implementation; deployment pending)
+
+`castingV1` is advertised when the filesystem API is enabled. Casting does not
+use public-hosting records and rejects Drive, protected folders (including
+unlocked folders), internal paths and symlinks. No original is modified.
+
+- `POST /v1/cast/sessions`: authenticated JSON `{source,path,revision}` for an
+  audio/video file. Returns `{id,mediaPath,revokePath,contentType,expires}`.
+- `POST /v1/cast/sessions?image=true&source=...&path=...&revision=...`:
+  authenticated JPEG upload for that ordinary source image; at most 2 MiB and
+  1280 × 720. The app supplies an orientation-corrected casting-only rendition.
+- `DELETE /v1/cast/sessions/{id}`: authenticated, idempotent revocation.
+- `GET|HEAD /cast/media/{id}/{token}`: capability-authorized, no-store media with
+  byte ranges. Rechecks source revision, filesystem identity and protection.
+- `DELETE /cast/session/{id}/{token}`: capability-authorized self-revocation,
+  usable by the receiver on completion, timeout, standby or Stop Casting.
+- `/cast/receiver/index.html`, `receiver.mjs`, `icon.png`: embedded public receiver
+  assets. Only these three assets are exposed.
+
+There are at most 16 in-memory grants, each lasting at most 24 hours. Each holds
+at most one 2 MiB image. Decode allocation is serialized; revocation and existing
+playback do not wait on uploads. Grants have individual expiry callbacks only
+while they exist. Revocation interrupts subsequent stream writes. Restarting the
+service loses all grants and renditions: no database migration, disk cache,
+startup scan, polling loop or permanent cleanup worker is added. Proxy access
+logs must redact capability paths under `/cast/media/` and `/cast/session/`.
+
+### Receiver setup and privacy
+
+Register a Custom Web Receiver pointing to the deployed HTTPS
+`/cast/receiver/index.html` under the server external base path. Configure its
+8-character application ID as `CAST_RECEIVER_APP_ID` in the app build settings
+(or `Config/Local.xcconfig`). The tracked default is empty: casting remains
+unconfigured until registration. Google Cast SDK 4.8.6 is pinned in `project.yml`.
+The receiver and media must share an HTTPS origin; external base paths such as
+`/companion/` are supported. A phone-only VPN route or phone-pinned self-signed
+certificate does not give a Chromecast equivalent access. Test the actual
+receiver/server route and certificate before release.
+
+Receiver startup shows the bundled icon and rejects unsolicited media LOADs.
+An explicit app command supplies a scoped grant. Only generic fileBeans metadata
+and the icon are passed to receiver media controls. No media URL, queue, image,
+filename or playback position is written to persistent receiver storage.
+
+Stop Casting covers content with the icon before stopping/unloading media,
+revokes grants, acknowledges clearing after icon decoding and animation frames,
+then exits after two seconds. The app reports **TV cleared** only on receiver
+acknowledgment; missing acknowledgment produces **TV clearing unconfirmed** and
+Retry. This confirms receiver state, not the physical television panel. Power
+loss, lost connectivity, missing standby/input events or device firmware that
+retains its last frame prevent an absolute last-frame guarantee.
+
+Photos, slideshows and paused playback clear after ten minutes without manual
+casting interaction. Automatic slide changes and status updates never extend
+that deadline. Playing audio/video may continue while the phone is locked and
+clears at the selected file end. A slideshow pauses when the phone app backgrounds;
+the receiver privacy deadline continues independently. Reported TV standby/input
+visibility loss clears and exits. Receiver relaunch never restores prior media.
+
+SDK initialization is deferred until the casting panel opens. Discovery is
+explicit and stops when the panel closes/backgrounds. No app status polling or
+idle progress timer is added. SDK suspension/resumption may reattach active
+controls when foregrounded, without sending another LOAD; physical-device tests
+must verify the SDK adds no discovery traffic after the panel closes. App size
+increases from the SDK; active sessions require normal Cast connection traffic.

@@ -22,6 +22,7 @@ struct MyFilesApp: App {
     }
     private var appContent: some View {
         SourcesView()
+                .overlay(alignment: .bottomTrailing) { CastSessionAccess() }
                 .task {
                     UploadQueue.shared.recover()
                     if phase == .active { await ServerRoute.shared.reset() }

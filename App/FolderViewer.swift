@@ -8,10 +8,11 @@ struct FolderViewerFile: Identifiable {
     let name: String
     let canPrefetch: Bool
     let isAudio: Bool
+    let castSource: CastSource?
     let load: () async throws -> FolderViewerContent
 
-    init(id: String, name: String, media: Bool = false, audio: Bool? = nil, load: @escaping () async throws -> FolderViewerContent) {
-        self.id = id; self.name = name; self.load = load
+    init(id: String, name: String, media: Bool = false, audio: Bool? = nil, castSource: CastSource? = nil, load: @escaping () async throws -> FolderViewerContent) {
+        self.id = id; self.name = name; self.load = load; self.castSource = castSource
         isAudio = audio ?? BrowserMedia.isAudio(name: name)
         let type = UTType(filenameExtension: (name as NSString).pathExtension)
         canPrefetch = media || type?.conforms(to: .image) == true || type?.conforms(to: .audiovisualContent) == true
@@ -283,6 +284,7 @@ struct FolderViewer: View {
     @State private var visible = false
     @State private var wakeID = UUID()
     @State private var fullScreen = false
+    @State private var showingCast = false
 
     private func updateScreenAwake() {
         let media = session.files.first(where: { $0.id == selected })?.canPrefetch == true
@@ -333,6 +335,17 @@ struct FolderViewer: View {
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Full Screen")
+                .background(.regularMaterial, in: Capsule()).padding()
+            }
+        }
+        .sheet(isPresented: $showingCast) { CastPanel() }
+        .overlay(alignment: .bottomTrailing) {
+            if let file = session.files.first(where: { $0.id == selected }), file.castSource != nil {
+                Button("Cast", systemImage: "tv") {
+                    CastCoordinator.shared.select(file, in: session.files, content: cache.contents[file.id])
+                    showingCast = true
+                }
+                .labelStyle(.iconOnly).font(.title2).padding()
                 .background(.regularMaterial, in: Capsule()).padding()
             }
         }

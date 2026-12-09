@@ -1358,3 +1358,44 @@ Runtime tests and source checks used bounded VM containers and disk scratch;
 all task scratch, copied media/runtime files and temporary caches were removed.
 The requested worker image build and deployment subsequently passed real-image
 and live-job verification; see the December 2 entry in `RELEASING.md`.
+
+## Chromecast source implementation — December 9, 2026
+
+Run `node --test companion/internal/service/castreceiver/receiver.test.mjs` for
+receiver startup, no unsolicited LOAD, clear/icon acknowledgment/exit, ten-minute
+deadlines, slideshow non-renewal, audio/video position and completion, standby,
+input changes and reverse-proxy URL boundaries. The fake CAF harness verifies
+application behavior; it does not emulate Chromecast firmware or a television.
+
+Focused Go tests: `go test ./internal/service -run "TestCast|TestHostingFileBoundaries|TestFilesystemRangeAndBoundary"`.
+They cover auth, protected/internal/symlink rejection, source revision changes,
+expiry/revocation/restart, ranges/HEAD, image validation/limits, unchanged source
+bytes/revision, session limits, receiver assets and interrupted writes.
+`CastImageTests` covers crop bounds, ratios, rendering size and original data;
+Apple compilation and XCTest require a separately requested macOS run.
+
+Before release, register/configure the receiver ID and deploy receiver/server
+assets. On physical target devices verify audio, video and images, handoff at the
+current position, play/pause/seek/volume, photo navigation, Fit/16:9/4:3 framing,
+reset and gestures, slideshow, ten-minute expiry, phone locking, receiver
+reconnection and unsupported formats. Confirm the icon appears for two seconds
+before receiver exit. Exercise Stop during loading/buffering, dropped clear
+acknowledgments, Wi-Fi loss, app termination, server restart, TV standby/input
+changes and power-on hours later. Confirm prior content never automatically
+resumes on each tested device. Receiver acknowledgments cannot establish the
+physical panel or firmware last-frame state after loss of connectivity/power.
+
+Compare idle CPU/network activity before Cast is ever opened and after closing
+the picker, after Stop, after automatic clearing, and after app foregrounding.
+There must be no remaining app polling/timers, device scans or server grants
+once revocation/expiry completes. Check that SDK defaults have not restarted
+background discovery. No iOS build or physical-device validation is implied by
+source parsing or the VM tests.
+
+VM source verification passed: eight receiver Node tests, focused Go casting and
+hosting/range boundary tests with `-race`, and Swift/configuration parsing (104
+Swift files). Go verification used a network-disabled read-only test container
+with two CPUs, 1 GiB memory/swap and a dedicated 2 GiB disk-backed scratch ceiling.
+The disposable container, scratch mount and `.build/cast-verification` backing
+were removed after checks; no task artifacts remain. No deployment, receiver
+registration, iOS build/XCTest run or physical Chromecast check was performed.

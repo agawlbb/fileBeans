@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>fileBeans</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#111;overflow:hidden}
+cast-media-player,#photo,#privacy{position:absolute;inset:0;width:100%;height:100%}
+#photo{object-fit:contain;background:#111;display:none}
+#privacy{display:flex;align-items:center;justify-content:center;background:#111;z-index:100}
+#privacy img{width:160px;height:160px;border-radius:32px}
+</style><script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<script type="module" src="receiver.mjs"></script></head>
+<body><cast-media-player></cast-media-player><img id="photo" alt=""><div id="privacy"><img src="icon.png" alt="fileBeans"></div></body></html>
