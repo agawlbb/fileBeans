@@ -1,34 +1,26 @@
 ## Cast picker startup repair — TestFlight69 pending, December 9, 2026
 
 The reported build68 crash occurs when tapping the visible TV icon.
-App source b2f95349b9d83fd00e700f13a95f20007ad322b8 replaces the incomplete
-GoogleCastStatic setup with the same SDK4.8.6 GoogleCastDynamic product.
-SDK startup remains lazy; discovery and receiver privacy behavior are unchanged.
+Candidate source e312c5e4f33c6ae442ba1303983983de569c7600 uses the pinned
+GoogleCastDynamic4.8.6 product with direct GoogleCast module imports in app
+and tests. The prior static integration omitted required linker setup.
+Lazy SDK startup, explicit discovery and receiver privacy behavior are preserved.
 No current phone exception is available through Apple feedback.
 
-[Signed build48367013614](https://github.com/agawlbb/fileBeans/actions/runs/48367013614)
-passes archive/export and credential cleanup on standard xcode-27.
-Bounded in-memory inspection verifies the embedded GoogleCast.framework,
-receiver5B0E6624, app/two extension identities and three distribution profiles.
-IPA SHA-256 fe43f5f8e8b9598e15171788c3a0b00fb7a4388a4873e24e5038472bd16ef171;
-artifact ZIP SHA-256
-736dea0909fec7fc014e0332dbc35b575c33bf26b192352aa55c7c1ec03f0c2c.
+[Native validation48382425748](https://github.com/agawlbb/fileBeans/actions/runs/48382425748)
+and [signed build48382432191](https://github.com/agawlbb/fileBeans/actions/runs/48382432191)
+are running on standard xcode-27. Delivery remains pending until native
+regressions, signed-package inspection, upload, Apple processing and existing
+Joe-group access are verified.
 
-Delivery is held at simulator validation. Initial run48367006671 stopped
-before tests because the new CastStartupTests target needed an explicit SDK
-link. Source7bce8bc corrects that test-only dependency; the shipped app is
-unchanged. [Rerun48370856221](https://github.com/agawlbb/fileBeans/actions/runs/48370856221)
-failed both attempts before executing any steps: GitHub reported
-“The job was not acquired by Runner of type hosted even after multiple attempts”
-after15minutes each. Standard xcode-27 capacity is the remaining blocker;
-no paid/larger runner was used. A successful simulator run is required before
-uploading the checked build69 IPA. No TestFlight69 delivery or phone crash fix is claimed yet.
-The earlier compile-failure result artifact16316392597 was reviewed and deleted.
-Signed artifact16316405256 is retained solely for this pending checked upload;
-delete it after Apple validation and existing Joe-group access are verified
-(or if this delivery is abandoned). GitHub expiry is December16 at17:57:07UTC.
-No IPA/result bundle was written to VM disk. No server rebuild/deployment is
-needed; the newer public hosting access logging deployment below remains current.
+Earlier validation48367006671 lacked a test-target SDK link. Run48370856221
+attempts1/2 could not acquire a hosted runner; attempt3 exposed the Swift
+package wrapper's missing direct Cast-class linkage when shared by app/tests.
+Direct imports of the GoogleCast binary module correct that linkage.
+No new runtime cases have passed yet. Superseded signed artifact16316405256
+and reviewed compile-failure artifacts16316392597/16324490871 were removed.
+No local IPA/result bundle or server deployment; the public hosting access
+logging rollout below remains current.
 
 ## Public hosting access logging — VPS deployed December 9, 2026
 
