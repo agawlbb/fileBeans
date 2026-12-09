@@ -5,6 +5,6 @@ BUNDLE_ID_PREFIX = com.agawlbb.myfiles
 GOOGLE_IOS_CLIENT_ID = 621834025585-rp0fv3eijeii91pp0ppi7qnebpacufif.apps.googleusercontent.com
 GOOGLE_IOS_REVERSED_CLIENT_ID = com.googleusercontent.apps.621834025585-rp0fv3eijeii91pp0ppi7qnebpacufif
 // Registered Custom Web Receiver ID. Set before requesting a casting app build.
-CAST_RECEIVER_APP_ID =
+CAST_RECEIVER_APP_ID = 5B0E6624
 // Override locally or through explicit xcodebuild settings.
 #include? "Local.xcconfig"
