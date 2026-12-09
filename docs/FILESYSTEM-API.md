@@ -608,7 +608,7 @@ symlinks, Samba sources and linked Archive trees are excluded. Directory depth
 and traversal work are bounded; unsupported/rendering failures retry on later
 passes. The worker does not copy thumbnails to archives or synchronize media.
 
-## Chromecast casting (source implementation; deployment pending)
+## Chromecast casting
 
 `castingV1` is advertised when the filesystem API is enabled. Casting does not
 use public-hosting records and rejects Drive, protected folders (including
@@ -640,8 +640,8 @@ logs must redact capability paths under `/cast/media/` and `/cast/session/`.
 Register a Custom Web Receiver pointing to the deployed HTTPS
 `/cast/receiver/index.html` under the server external base path. Configure its
 8-character application ID as `CAST_RECEIVER_APP_ID` in the app build settings
-(or `Config/Local.xcconfig`). The tracked default is empty: casting remains
-unconfigured until registration. Google Cast SDK 4.8.6 is pinned in `project.yml`.
+(or `Config/Local.xcconfig`). The tracked application ID is 5B0E6624, configured for the deployed VPS
+receiver and TestFlight 68. Google Cast SDK 4.8.6 is pinned in `project.yml`.
 The receiver and media must share an HTTPS origin; external base paths such as
 `/companion/` are supported. A phone-only VPN route or phone-pinned self-signed
 certificate does not give a Chromecast equivalent access. Test the actual

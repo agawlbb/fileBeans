@@ -1,39 +1,67 @@
-## Chromecast server deployed; app release in progress — December 9, 2026
+## Chromecast casting — TestFlight 68 and VPS deployment, December 9, 2026
 
-VPS deployment is finished and verified. Server source `226558e` runs as
-`filebeans-api:226558e-casting`, manifest
+Requested deployment and release finished and verified. **0.1.0 (68)** is
+available in the unchanged **Joe** internal TestFlight group. Apple build
+`d41670f9-377b-40fb-a2e1-cbd76a461aad` is **VALID / IN_BETA_TESTING**, not
+expired, usesNonExemptEncryption=false, autoNotifyEnabled=true. App source
+`e85363208f9b91a48f85b8cc0d85ba740e01bf56`, tag `testflight/0.1.0-68`,
+includes registered receiver **5B0E6624** and the SDK's imported Swift delegate
+names. Servers without castingV1 hide the Cast control.
+
+[Apple validation48331422688](https://github.com/agawlbb/fileBeans/actions/runs/48331422688)
+passed216 distinct unit and six UI tests on standard xcode-27, including both
+crop tests on their first executions. The existing normalized-HEVC seek test
+needed its configured retry (217 unit executions); no unresolved failures remain.
+[Signed build48331430075](https://github.com/agawlbb/fileBeans/actions/runs/48331430075)
+passed archive/export and signing cleanup on standard xcode-27.
+
+[Upload48341138137](https://github.com/agawlbb/fileBeans/actions/runs/48341138137)
+reused the exact signed IPA, verified its identity/checksum and passed upload and
+credential cleanup on standard macos-15. Earlier upload48337222563 was cancelled
+before assignment: GitHub reported no hosted xcode-27 runner acquired the job
+after multiple attempts. Workflow0a91622 routes retained-IPA transport to
+macos-15; compilation retains the pinned Xcode runner and all release gates.
+No paid/larger runner or additional app build was used.
+
+Bounded in-memory inspection matched GitHub artifact SHA-256
+`a9cd8ecf7c5a0d850803958a8296329b4a5f8865d1905cd941db381c37e3c557`
+and IPA SHA-256
+`f895279cb83566bf90b24940c309438c7575349662f72eab6a03e17e5588c45d`.
+The8,316,193-byte IPA has the expected receiver/Bonjour configuration, audio
+background mode, two extension identities and three matching App Store
+distribution profiles. No local IPA was written. Reviewed simulator artifacts
+16301591250/16300690673 and delivered signed artifact16300463479 are deleted.
+
+VPS server source226558e runs as `filebeans-api:226558e-casting`, manifest
 `sha256:21e7d34192f3a78fde789df368b09312ee334f33a1942b91330ab14acaf5a00a`,
 config `sha256:e58e1e4901d8211b194074490349d866587af255fe44af9da2f202dedc197ea4`.
-VM export SHA-256:
-`b9976781efa7f07cf20de426797b95570343381e0d2b1522f4ad809ddbcc0c83`.
-Prepared/deployed API SHA-256:
+VM image export SHA-256
+`b9976781efa7f07cf20de426797b95570343381e0d2b1522f4ad809ddbcc0c83`;
+prepared/deployed API SHA-256
 `a8dd6953866a93a2684b60dee765c5d4cf948f98c20f82f930b92b573ce446b8`.
 
-The VM image reuses the prior production filesystem. Broker, rclone and
-gocryptfs hashes match preflight. All effective Compose settings except the API
-image, both private configuration fingerprints and fourteen unrelated running
-container identities/start times were preserved. API remains 2 GiB/no swap,
-128 PIDs, shares1024/no CPU quota, with zero restarts/OOM. No schema or Pi change.
-
-Live HTTPS identity/casting capability, receiver assets, anonymous denial,
-video/image grants, byte ranges, CORS, revocation and unchanged source-image
-bytes pass. Synthetic fixtures/grants are gone. Focused tests pass with race
-detection and inside the exact packaged runtime. The bundled receiver is at
+The existing production runtime, broker/rclone/gocryptfs hashes, every effective
+Compose setting except the API image, two private configuration fingerprints and
+fourteen unrelated container identities/start times were preserved. API remains
+2 GiB/no swap/128 PIDs/shares1024/no CPU quota, with zero restarts/OOM. No schema,
+media-worker or Pi rollout. HTTPS identity/casting capability, receiver/assets,
+anonymous denial, video/image grants, ranges/CORS, revocation and unchanged
+source-image bytes pass; synthetic files/grants are removed. Focused tests pass
+with race detection and inside the exact packaged runtime. Receiver:
 https://files.coffeybean.com/companion/cast/receiver/index.html .
-Registered receiver ID `5B0E6624` is configured in app source `c5357cc`.
 
-Apple validation `48329295361` and signed build68 `48330583325` are in progress.
-No upload, Apple processing or physical-device acceptance is yet claimed.
-Receiver publication/device registration is managed in the owner's Google
-console. An unpublished receiver requires a registered test Chromecast.
+Cleanup verified: VM .build/cast-release and cast-release-builder, both matching
+dot-prefixed ext4 backings, temporary mount-view duplicate, test containers,
+runtime/image exports, local image and task caches/binaries are absent. Builder
+stopped/shared cache restored. VPS .next-casting, export container and unused
+1eb68f5-makelora-events image are absent; no archive was staged there.
+VM137 GiB/VPS33 GiB free. No deployment or app build remains pending.
 
-Cleanup: VM `.build/cast-release`, `.build/cast-release-builder`, both matching
-dot-prefixed ext4 backings, task containers, runtime export, local image, test
-binaries/caches and temporary mount-view duplicate are absent. VM builder is
-stopped with shared cache restored. VPS `.next-casting`, export container and
-superseded `1eb68f5-makelora-events` image are absent; no archive was staged
-there. VM137 GiB/VPS33 GiB free. App delivery and real-device privacy/idle tests
-remain pending; see docs/FILESYSTEM-API.md and docs/TESTING.md.
+Physical Chromecast privacy/idle acceptance remains manual; XCTest does not
+emulate receiver firmware or the TV panel. Receiver acknowledgment establishes
+application state, not physical last-frame state after power/network loss.
+An unpublished Google receiver requires the owner's registered test Chromecast;
+publication/device registration remains in the owner's console.
 
 ## MakeLORA dataset notifications — VPS deployed December 8, 2026
 
