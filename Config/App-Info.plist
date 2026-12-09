@@ -14,6 +14,12 @@
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.agawlbb.myfiles.launch</string>
+			<key>CFBundleURLSchemes</key>
+			<array><string>filebeans</string></array>
+		</dict>
+		<dict>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>$(GOOGLE_IOS_REVERSED_CLIENT_ID)</string>

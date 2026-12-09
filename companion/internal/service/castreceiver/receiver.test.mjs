@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {PrivacyDeadline, privacyTimeout, permittedURL, clearPresentation} from "./receiver.mjs";
+import {PrivacyDeadline, ProtectedActivity, privacyTimeout, permittedURL, clearPresentation} from "./receiver.mjs";
 
 test("no timer exists before casting, and none survives stop", () => {
   const jobs = new Map(); let next = 0;
@@ -36,7 +36,8 @@ test("clearing covers content before stopping media and removes the image source
 import vm from "node:vm";
 import {readFile} from "node:fs/promises";
 const receiverCode = (await readFile(new URL("receiver.mjs",import.meta.url),"utf8")).replace(/^export /gm,"");
-function receiverHarness() {
+function receiverHarness(activityStatus = 204) {
+  const network = [];
   const timers = new Map(), messages = [], requests = [], listeners = {}, events = {}, interceptors = {};
   let next=0, stopped=false, state="PAUSED", systemStopped=0;
   const icon={decode:async()=>{}};
@@ -57,7 +58,7 @@ function receiverHarness() {
     events:{EventType:Object.fromEntries(["PLAYER_LOAD_COMPLETE","PLAYING","PAUSE","TIME_UPDATE","MEDIA_FINISHED","ERROR"].map(x=>[x,x]))},
     system:{EventType:Object.fromEntries(["STANDBY_CHANGED","VISIBILITY_CHANGED","SYSTEM_VOLUME_CHANGED"].map(x=>[x,x])),MessageType:{JSON:"JSON"}}};
   const globals={cast:{framework},document:{getElementById:id=>id==="privacy"?privacy:photo,querySelector:()=>player},location:new URL("https://example.test/companion/cast/receiver/index.html"),
-    URL,console,AbortSignal,requestAnimationFrame:fn=>queueMicrotask(fn),fetch:async()=>({}),
+    URL,console,AbortSignal,AbortController,requestAnimationFrame:fn=>queueMicrotask(fn),fetch:async(url,options)=>{network.push({url,...options});return {status:activityStatus};},
     setTimeout(fn,ms){timers.set(++next,{fn,ms});return next;},clearTimeout(id){timers.delete(id);}};
   vm.runInNewContext(receiverCode,globals);
   const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
@@ -65,7 +66,7 @@ function receiverHarness() {
   const load=(kind="image",manual=true)=>({type:"load",kind,manual,requestId:"load",contentType:kind==="image"?"image/jpeg":`${kind}/mp4`,position:42,
     url:`https://example.test/companion/cast/media/${"a".repeat(32)}/${"b".repeat(32)}`,
     revokeUrl:`https://example.test/companion/cast/session/${"a".repeat(32)}/${"b".repeat(32)}`});
-  return {timers,messages,requests,listeners,events,interceptors,privacy,photo,player,load,send,flush,isStopped:()=>stopped,exits:()=>systemStopped};
+  return {network,timers,messages,requests,listeners,events,interceptors,privacy,photo,player,load,send,flush,isStopped:()=>stopped,exits:()=>systemStopped};
 }
 test("receiver starts benign, rejects automatic LOAD, clears to icon then exits",async()=>{
  const h=receiverHarness();assert.equal(h.privacy.style.display,"flex");assert.equal(h.timers.size,0);
@@ -94,4 +95,54 @@ test("reported TV standby and input changes clear images",async()=>{
  for(const [name,event] of [["STANDBY_CHANGED",{isStandby:true}],["VISIBILITY_CHANGED",{isVisible:false}]]){
   const h=receiverHarness();await h.send(h.load());h.listeners[name](event);await h.flush();assert.equal(h.privacy.style.display,"flex");
  }
+});
+
+test("protected activity runs only during a loaded cast and does not renew photo privacy", async () => {
+ const h=receiverHarness(); const load=h.load(); load.activityUrl=load.revokeUrl+"/activity";
+ assert.equal(h.network.length,0);
+ await h.send(load);
+ assert.equal(h.network.filter(x=>x.method==="POST").length,0);
+ const privacyTimer=[...h.timers.entries()].find(([,v])=>v.ms===privacyTimeout)[0];
+ const tick=[...h.timers.entries()].find(([,v])=>v.ms===60000);
+ h.timers.delete(tick[0]);tick[1].fn();await h.flush();
+ assert.equal(h.network.filter(x=>x.method==="POST").length,1);
+ assert(h.timers.has(privacyTimer),"activity cannot renew the receiver privacy timeout");
+ await h.send({type:"clear",requestId:"stop"});
+ assert(![...h.timers.values()].some(x=>x.ms===60000||x.ms===5000));
+});
+test("locked protected activity clears cached images through the existing icon flow", async () => {
+ const h=receiverHarness(404);const load=h.load();load.activityUrl=load.revokeUrl+"/activity";
+ await h.send(load);
+ const tick=[...h.timers.entries()].find(([,v])=>v.ms===60000);h.timers.delete(tick[0]);tick[1].fn();await h.flush();
+ assert.equal(h.privacy.style.display,"flex");assert.equal(h.photo.src,null);
+ assert(h.messages.some(x=>x.type==="cleared"&&x.reason==="unavailable"));
+ assert(![...h.timers.values()].some(x=>x.ms===60000));
+});
+test("activity URL must belong to exactly the same grant", async () => {
+ for(const suffix of ["/other", "?x=1"]){
+  const h=receiverHarness();const load=h.load();load.activityUrl=load.revokeUrl+suffix;
+  await h.send(load);assert.equal(h.network.length,0);assert.equal(h.timers.size,0);
+ }
+});
+test("completion and ordinary replacement stop protected activity", async () => {
+ const h=receiverHarness();const load=h.load("video");load.activityUrl=load.revokeUrl+"/activity";
+ await h.send(load);assert([...h.timers.values()].some(x=>x.ms===60000));
+ h.events.MEDIA_FINISHED();await h.flush();
+ assert(![...h.timers.values()].some(x=>x.ms===60000));
+ const other=receiverHarness();const image=other.load();image.activityUrl=image.revokeUrl+"/activity";
+ await other.send(image);await other.send(other.load("video"));
+ assert(![...other.timers.values()].some(x=>x.ms===60000));
+});
+
+test("stopping aborts an in-flight activity request and ignores its late response", async () => {
+ const jobs=new Map();let next=0,resolve,signal,denied=0;
+ const activity=new ProtectedActivity((url,s)=>{signal=s;return new Promise(r=>resolve=r);},()=>denied++,
+   (fn,ms)=>{jobs.set(++next,{fn,ms});return next;},id=>jobs.delete(id));
+ activity.start("https://example.test/activity");
+ const [id,job]=[...jobs.entries()][0];assert.equal(job.ms,60000);jobs.delete(id);job.fn();
+ assert.equal(jobs.size,1);activity.stop();assert(signal.aborted);assert.equal(jobs.size,0);
+ activity.start("https://example.test/new");
+ resolve({status:404});for(let i=0;i<8;i++)await Promise.resolve();
+ assert.equal(denied,0);assert.equal(jobs.size,1);
+ activity.stop();assert.equal(jobs.size,0);
 });

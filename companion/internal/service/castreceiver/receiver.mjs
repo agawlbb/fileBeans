@@ -23,6 +23,47 @@ export class PrivacyDeadline {
   stop() { this.active = false; this.disarm(); }
 }
 
+// Only a loaded protected cast owns this timer and request.
+export class ProtectedActivity {
+  constructor(pulse, denied, schedule = setTimeout, cancel = clearTimeout) {
+    this.pulse = pulse; this.denied = denied; this.schedule = schedule; this.cancel = cancel;
+    this.timer = null; this.timeout = null; this.controller = null; this.url = null; this.generation = 0;
+  }
+  start(url) {
+    this.stop();
+    if (!url) return;
+    this.url = url;
+    const run = this.generation;
+    this.timer = this.schedule(() => { this.timer = null; void this.tick(run); }, 60000);
+  }
+  async tick(run) {
+    if (run !== this.generation || !this.url) return;
+    const controller = this.controller = new AbortController();
+    const timeout = this.timeout = this.schedule(() => controller.abort(), 5000);
+    try {
+      const response = await this.pulse(this.url, controller.signal);
+      if (run === this.generation && [401,403,404,409,410].includes(response.status)) {
+        this.stop(); this.denied(); return;
+      }
+    } catch {} finally {
+      this.cancel(timeout);
+      if (this.timeout === timeout) this.timeout = null;
+      if (run === this.generation) {
+        this.controller = null;
+        this.timer = this.schedule(() => { this.timer = null; void this.tick(run); }, 60000);
+      }
+    }
+  }
+  stop() {
+    ++this.generation; this.url = null;
+    if (this.timer !== null) this.cancel(this.timer);
+    this.timer = null;
+    if (this.timeout !== null) this.cancel(this.timeout);
+    this.timeout = null;
+    this.controller?.abort(); this.controller = null;
+  }
+}
+
 export function permittedURL(value, origin, kind, basePath = "/") {
   try {
     const url = new URL(value);
@@ -49,6 +90,10 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
   const player = document.querySelector("cast-media-player");
   let owner = null, current = null, generation = 0, exiting = false, loading = false;
   const deadline = new PrivacyDeadline(reason => void clear(reason));
+  const activity = new ProtectedActivity(
+    (url, signal) => fetch(url, {method:"POST", cache:"no-store", signal}),
+    () => void clear("unavailable"));
+  globalThis.addEventListener?.("pagehide", () => activity.stop());
   const send = data => {
     if (owner) { try { context.sendCustomMessage(namespace, owner, data); } catch {} }
   };
@@ -59,7 +104,7 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
   async function clear(reason, requestId = null) {
     if (exiting) return;
     exiting = true; ++generation; loading = false;
-    deadline.stop();
+    deadline.stop(); activity.stop();
     const previous = current; current = null;
     await clearPresentation(privacy, manager, photo);
     player.style.display = "none";
@@ -114,13 +159,15 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
     if (message.type === "load") {
       if (!permittedURL(message.url, location.origin, "media", basePath) ||
           !permittedURL(message.revokeUrl, location.origin, "session", basePath)) return;
+      if (message.activityUrl !== undefined && message.activityUrl !== message.revokeUrl + "/activity") return;
       const url = new URL(message.url), revocation = new URL(message.revokeUrl);
       if (url.pathname.replace("/cast/media/", "/cast/session/") !== revocation.pathname) return;
       if (!["image", "audio", "video"].includes(message.kind)) return;
       owner = event.senderId;
       const run = ++generation;
       const previous = current;
-      current = {url:message.url, revokeUrl:message.revokeUrl, kind:message.kind};
+      activity.stop();
+      current = {url:message.url, revokeUrl:message.revokeUrl, kind:message.kind, activityUrl:message.activityUrl};
       loading = true;
       await clearPresentation(privacy, manager, photo);
       if (previous?.url !== current.url) revoke(previous?.revokeUrl);
@@ -130,6 +177,7 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
         photo.onload = () => {
           if (generation !== run || exiting) return;
           loading = false; photo.style.display = "block"; privacy.style.display = "none";
+          activity.start(current.activityUrl);
           send({type:"loaded", requestId:message.requestId});
         };
         photo.onerror = () => { send({type:"error",message:"Unable to show image"}); void clear("error"); };
@@ -148,6 +196,7 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
           await manager.load(request);
           if (generation !== run || exiting) return;
           loading = false; player.style.display = "block"; privacy.style.display = "none";
+          activity.start(current.activityUrl);
           send({type:"loaded",requestId:message.requestId}); status();
         } catch { send({type:"error",message:"Unable to play this format"}); void clear("error"); }
       }

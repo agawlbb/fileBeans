@@ -37,6 +37,19 @@ final class FolderViewerGestureTests: XCTestCase {
         XCTAssertTrue(app.buttons["Open Viewer"].waitForExistence(timeout: 5))
     }
 
+    func testLaunchURIOnlyOpensApp() throws {
+        if #available(iOS 26.0, *) {
+            let app = XCUIApplication()
+            app.terminate()
+            app.open(URL(string: "filebeans://")!)
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+            XCTAssertFalse(app.navigationBars["Casting"].exists)
+            XCTAssertFalse(app.buttons["Stop Casting"].exists)
+        } else {
+            throw XCTSkip("URL launching through XCUIApplication requires the current simulator.")
+        }
+    }
+
     func testCastPickerOpensFromVideoAndCanReopen() {
         assertCastPicker(arguments: ["--folder-viewer-video-test"])
     }

@@ -37,6 +37,7 @@ type castGrant struct {
 	item                            Item
 	revision, identity, contentType string
 	image                           []byte
+	protected                       bool
 	expires                         time.Time
 	timer                           *time.Timer
 	readers                         int
@@ -49,15 +50,21 @@ type castRequest struct {
 	Revision string `json:"revision"`
 }
 type castResponse struct {
-	ID          string `json:"id"`
-	MediaPath   string `json:"mediaPath"`
-	RevokePath  string `json:"revokePath"`
-	ContentType string `json:"contentType"`
-	Expires     int64  `json:"expires"`
+	ID           string `json:"id"`
+	MediaPath    string `json:"mediaPath"`
+	RevokePath   string `json:"revokePath"`
+	ContentType  string `json:"contentType"`
+	Expires      int64  `json:"expires"`
+	ActivityPath string `json:"activityPath,omitempty"`
 }
 
 func (g *castGrant) response() castResponse {
-	return castResponse{g.id, "/cast/media/" + g.id + "/" + g.token, "/cast/session/" + g.id + "/" + g.token, g.contentType, g.expires.Unix()}
+	out := castResponse{ID: g.id, MediaPath: "/cast/media/" + g.id + "/" + g.token,
+		RevokePath: "/cast/session/" + g.id + "/" + g.token, ContentType: g.contentType, Expires: g.expires.Unix()}
+	if g.protected {
+		out.ActivityPath = out.RevokePath + "/activity"
+	}
+	return out
 }
 func (c *castStore) removeLocked(id string) {
 	if g := c.sessions[id]; g != nil {
@@ -104,6 +111,8 @@ func (s *Service) castRoutes(auth, public *http.ServeMux) {
 	})
 	public.HandleFunc("OPTIONS /cast/media/{id}/{token}", func(w http.ResponseWriter, r *http.Request) { castCORS(w); w.WriteHeader(204) })
 	public.HandleFunc("GET /cast/media/{id}/{token}", s.serveCast)
+	public.HandleFunc("POST /cast/session/{id}/{token}/activity", s.castActivity)
+	public.HandleFunc("OPTIONS /cast/session/{id}/{token}/activity", func(w http.ResponseWriter, r *http.Request) { castCORS(w); w.WriteHeader(204) })
 	public.HandleFunc("OPTIONS /cast/session/{id}/{token}", func(w http.ResponseWriter, r *http.Request) { castCORS(w); w.WriteHeader(204) })
 	public.HandleFunc("DELETE /cast/session/{id}/{token}", func(w http.ResponseWriter, r *http.Request) {
 		castCORS(w)
@@ -117,7 +126,7 @@ func (s *Service) castRoutes(auth, public *http.ServeMux) {
 }
 func castCORS(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, DELETE, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Range, Content-Type")
 	w.Header().Set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
 	w.Header().Set("Referrer-Policy", "no-referrer")
@@ -130,6 +139,103 @@ func (c *castStore) findLocked(r *http.Request) *castGrant {
 	}
 	return g
 }
+
+// Keep the read lease request-scoped, exactly as filesystemContent does.
+func (s *Service) castRoot(item Item) (rootFS, string, bool, error) {
+	p, err := filesystemPath(item.Path)
+	if err != nil || p == "." || protected(p) {
+		return nil, "", false, ErrUnsafe
+	}
+	known := false
+	for _, configured := range s.config.Roots {
+		if configured.Name == item.Source {
+			known = true
+			break
+		}
+	}
+	if !known {
+		return nil, "", false, ErrUnsafe
+	}
+	root, err := s.root(item.Source)
+	if err != nil {
+		return nil, "", false, err
+	}
+	if err = safe(root, p); err != nil {
+		root.Close()
+		return nil, "", false, err
+	}
+	private := false
+	if guarded, ok := root.(*guardedRoot); ok && guarded.lease != nil {
+		boundary, _, e := guarded.lease.Boundary(filepath.Join(root.Name(), p))
+		if e != nil {
+			root.Close()
+			return nil, "", false, protectionError(e)
+		}
+		private = boundary != nil
+	} else {
+		for _, v := range s.config.Vaults {
+			boundary := v.Path
+			if boundary == "" {
+				boundary = "/"
+			}
+			if v.Source == item.Source && within("/"+p, boundary) {
+				private = true
+			}
+		}
+		if s.vaults != nil && s.vaults.pathVault(item.Source, p) != nil {
+			private = true
+		}
+		if private && s.vaults == nil {
+			root.Close()
+			return nil, "", false, ErrVaultLocked
+		}
+	}
+	return root, p, private, nil
+}
+
+func (s *Service) castActivity(w http.ResponseWriter, r *http.Request) {
+	castCORS(w)
+	s.cast.mu.Lock()
+	g := s.cast.findLocked(r)
+	s.cast.mu.Unlock()
+	if g == nil || !g.protected {
+		http.NotFound(w, r)
+		return
+	}
+	root, p, private, err := s.castRoot(g.item)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer root.Close()
+	if !private {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := filesystemOpenFile(root, p)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || filesystemRevision(st) != g.revision || moveIdentity(st) != g.identity {
+		http.NotFound(w, r)
+		return
+	}
+	select {
+	case <-g.cancelled:
+		http.NotFound(w, r)
+		return
+	default:
+	}
+	if err = s.datasetActivity(g.item); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Service) createCast(w http.ResponseWriter, r *http.Request) {
 	if !s.config.Filesystem.Enabled {
 		http.NotFound(w, r)
@@ -147,8 +253,8 @@ func (s *Service) createCast(w http.ResponseWriter, r *http.Request) {
 		fail(w, ErrUnsafe)
 		return
 	}
-	// Reuse the ordinary-only root guard, including the current broker snapshot.
-	root, p, err := s.hostingRoot(Item{Source: req.Source, Path: req.Path})
+	// Use the same guarded read access as native protected-file playback.
+	root, p, isProtected, err := s.castRoot(Item{Source: req.Source, Path: req.Path})
 	if err != nil {
 		fail(w, err)
 		return
@@ -216,7 +322,7 @@ func (s *Service) createCast(w http.ResponseWriter, r *http.Request) {
 	if s.cast.sessions == nil {
 		s.cast.sessions = make(map[string]*castGrant)
 	}
-	g := &castGrant{id: ID(), token: ID(), item: Item{Source: req.Source, Path: "/" + p}, revision: req.Revision, identity: moveIdentity(st), contentType: contentType, image: image, expires: time.Now().Add(castLifetime), cancelled: make(chan struct{})}
+	g := &castGrant{id: ID(), token: ID(), item: Item{Source: req.Source, Path: "/" + p}, revision: req.Revision, identity: moveIdentity(st), contentType: contentType, image: image, protected: isProtected, expires: time.Now().Add(castLifetime), cancelled: make(chan struct{})}
 	g.timer = time.AfterFunc(castLifetime, func() { s.cast.mu.Lock(); defer s.cast.mu.Unlock(); s.cast.removeLocked(g.id) })
 	if s.cast.retainedBytes+len(image) > castSessionLimit*castImageLimit {
 		g.timer.Stop()
@@ -248,12 +354,16 @@ func (s *Service) serveCast(w http.ResponseWriter, r *http.Request) {
 			g.image = nil
 		}
 	}()
-	root, p, err := s.hostingRoot(g.item)
+	root, p, isProtected, err := s.castRoot(g.item)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
 	defer root.Close()
+	if isProtected != g.protected {
+		http.NotFound(w, r)
+		return
+	}
 	f, err := filesystemOpenFile(root, p)
 	if err != nil {
 		http.NotFound(w, r)

@@ -677,3 +677,19 @@ idle progress timer is added. SDK suspension/resumption may reattach active
 controls when foregrounded, without sending another LOAD; physical-device tests
 must verify the SDK adds no discovery traffic after the panel closes. App size
 increases from the SDK; active sessions require normal Cast connection traffic.
+
+### Protected casting
+
+Casting uses the same guarded read access as playback for unlocked protected
+folders, for images, audio and video. Public hosting remains ordinary-files only.
+Protected cast grants add `activityPath`, the grant's `revokePath` plus `/activity`.
+The receiver POSTs to it once per minute only while that protected cast is loaded,
+including when the sender sleeps. It checks the current folder access and original
+file identity, then uses existing dataset activity to defer auto-lock. Plain casts
+and idle apps create no such timer. Stop, completion, replacement and receiver exit
+cancel it. Existing photo/paused privacy deadlines are not extended by these calls.
+Manual locking retains its existing behavior: a subsequent failed media/activity
+request uses the existing benign-icon clearing flow; there is no instant lock push.
+
+The iOS sender registers `filebeans://` as a launch-only URI. It supplies no cast,
+file selection, unlocking or automatic resumption command.

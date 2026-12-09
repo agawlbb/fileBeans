@@ -1,3 +1,15 @@
+## Protected casting and launch URI — December 9, 2026
+
+Receiver tests: 13 pass, including protected-only activity, unchanged privacy
+deadlines, locked denial clearing, same-grant URL validation, cancellation and
+stale response isolation. Focused Go casting/dataset activity/filesystem/hosting
+checks pass with race detection in an isolated FUSE container using actual
+gocryptfs. Images, audio and video succeed while unlocked, original bytes remain
+unchanged, public hosting is still denied, manual lock succeeds with no persistent
+cast lease, and media/activity requests fail afterward. Ordinary grants expose no
+activity endpoint. Swift/source/plist checks pass; native validation and build 70
+are pending. Physical TV playback and power-cycle checks remain manual.
+
 ## Idle worker notifications — December 7, 2026
 
 The remaining API workers now subscribe before checking the durable journal and

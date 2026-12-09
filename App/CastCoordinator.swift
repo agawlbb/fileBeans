@@ -7,6 +7,7 @@ private struct CastGrant: Decodable {
     let id: String
     let mediaPath: String
     let revokePath: String
+    let activityPath: String?
     let contentType: String
     let expires: Int64
 }
@@ -205,9 +206,13 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
                 let revokeURL = base.appendingPathComponent(String(grant.revokePath.dropFirst()))
                 let requestID = UUID().uuidString; self.pendingLoad = requestID
                 let seconds = knownMovie?.player.currentTime().seconds ?? 0
-                guard self.send(["type":"load","url":url.absoluteString,"revokeUrl":revokeURL.absoluteString,
+                var payload: [String: Any] = ["type":"load","url":url.absoluteString,"revokeUrl":revokeURL.absoluteString,
                     "contentType":grant.contentType,"kind":image != nil ? "image" : (file?.isAudio == true ? "audio" : "video"),
-                    "position":seconds.isFinite ? seconds : 0,"requestId":requestID,"manual":manual]) else { throw CastFailure("Receiver unavailable.") }
+                    "position":seconds.isFinite ? seconds : 0,"requestId":requestID,"manual":manual]
+                if let path = grant.activityPath {
+                    payload["activityUrl"] = base.appendingPathComponent(String(path.dropFirst())).absoluteString
+                }
+                guard self.send(payload) else { throw CastFailure("Receiver unavailable.") }
                 self.deadline?.cancel()
                 self.deadline = Task { @MainActor in
                     try? await Task.sleep(for:.seconds(20))
