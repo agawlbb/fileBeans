@@ -611,6 +611,7 @@ func (s *Service) Handler() http.Handler {
 	public := http.NewServeMux()
 	s.castRoutes(mux, public)
 	public.HandleFunc("GET /h/{id}/{filename}", s.publicHosting)
+	hostingPublic := s.hostingAccessHandler(public)
 	s.archiveRoutes(mux)
 	s.archiveSyncRoutes(mux)
 	s.filesystemRoutes(mux)
@@ -640,7 +641,11 @@ func (s *Service) Handler() http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/h/") || strings.HasPrefix(r.URL.Path, "/cast/") {
 			s.vaultGate.RLock()
 			defer s.vaultGate.RUnlock()
-			public.ServeHTTP(w, r)
+			if strings.HasPrefix(r.URL.Path, "/h/") {
+				hostingPublic.ServeHTTP(w, r)
+			} else {
+				public.ServeHTTP(w, r)
+			}
 			return
 		}
 		if r.URL.Path == "/v1/peer/protection" {

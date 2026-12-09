@@ -13,7 +13,12 @@ import (
 )
 
 //go:embed schema.sql
-var Schema string
+var operationsSchema string
+
+//go:embed hosting_access.sql
+var hostingAccessSchema string
+
+var Schema = operationsSchema + "\n" + hostingAccessSchema
 
 type Item struct {
 	ServerID string `json:"server,omitempty"`

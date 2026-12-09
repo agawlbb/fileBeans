@@ -138,8 +138,8 @@ func TestHostingDatabase(t *testing.T) {
 	}
 	defer db.Close()
 	var count int
-	if err = db.QueryRow("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='fb_operations'").Scan(&count); err != nil || count != 0 {
-		t.Fatal("refusing to modify pre-existing fb_operations table", err)
+	if err = db.QueryRow("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fb_operations','fb_hosting_access')").Scan(&count); err != nil || count != 0 {
+		t.Fatal("refusing to modify pre-existing fileBeans tables", err)
 	}
 	s, base := filesystemFixture(t)
 	s.db = db
@@ -147,6 +147,7 @@ func TestHostingDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Exec("DROP TABLE fb_operations")
+	defer db.Exec("DROP TABLE fb_hosting_access")
 	os.WriteFile(filepath.Join(base, "Résumé + notes #1?.txt"), []byte("0123456789"), 0600)
 	payload := `{"item":{"source":"samba","path":"/Résumé + notes #1?.txt"},"expires":0}`
 	for _, method := range []string{"GET", "POST", "PATCH", "DELETE"} {
@@ -175,6 +176,9 @@ func TestHostingDatabase(t *testing.T) {
 	if h.ID == collision.ID || !strings.HasSuffix(collision.ID, "-2") || !strings.HasSuffix(h.URLPath, "R%C3%A9sum%C3%A9%20+%20notes%20%231%3F.txt") {
 		t.Fatal("readable collision or escaped filename", h, collision)
 	}
+	if err := s.Migrate(); err != nil {
+		t.Fatal("repeat migration", err)
+	}
 	// Simulate a process restart with the same persistent database.
 	restarted := &Service{db: db, config: s.config}
 	if got := hostingCall(restarted, "GET", h.URLPath, "", false, nil); got.Code != 200 || got.Body.String() != "0123456789" || !strings.HasPrefix(got.Header().Get("Content-Disposition"), "attachment;") || got.Header().Get("Cache-Control") != "no-store" {
@@ -185,6 +189,10 @@ func TestHostingDatabase(t *testing.T) {
 	}
 	if got := hostingCall(s, "GET", h.URLPath, "", false, map[string]string{"Range": "bytes=3-5"}); got.Code != 206 || got.Body.String() != "345" {
 		t.Fatal("range", got.Code, got.Body.String())
+	}
+	var accesses, sent int64
+	if err := db.QueryRow("SELECT COUNT(*),SUM(bytes_sent) FROM fb_hosting_access WHERE hosting_id=?", h.ID).Scan(&accesses, &sent); err != nil || accesses != 3 || sent != 13 {
+		t.Fatal("MariaDB access records missing or incorrect", accesses, sent, err)
 	}
 	for _, route := range []string{"/h/" + h.ID + "/wrong.txt", "/h/missing/file.txt", "/v1/fs/content?source=samba&path=/Résumé.txt"} {
 		got := hostingCall(s, "GET", route, "", false, nil)

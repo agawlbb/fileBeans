@@ -129,7 +129,14 @@ const sqliteSchema = `CREATE TABLE IF NOT EXISTS fb_operations (
  body BLOB NOT NULL, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now')));
  CREATE INDEX IF NOT EXISTS operations_kind_state ON fb_operations(kind,state);
  CREATE TRIGGER IF NOT EXISTS operations_updated AFTER UPDATE ON fb_operations BEGIN
- UPDATE fb_operations SET updated_at=strftime('%Y-%m-%d %H:%M:%f','now') WHERE id=NEW.id; END;`
+ UPDATE fb_operations SET updated_at=strftime('%Y-%m-%d %H:%M:%f','now') WHERE id=NEW.id; END;
+ CREATE TABLE IF NOT EXISTS fb_hosting_access (
+ id TEXT PRIMARY KEY, hosting_id TEXT NOT NULL, requested_at INTEGER NOT NULL,
+ method TEXT NOT NULL, remote_addr TEXT NOT NULL, forwarded_for TEXT NOT NULL,
+ user_agent TEXT NOT NULL, status_code INTEGER NOT NULL, bytes_sent INTEGER NOT NULL,
+ duration_ms INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS hosting_access_link_time ON fb_hosting_access(hosting_id,requested_at);
+ CREATE INDEX IF NOT EXISTS hosting_access_time ON fb_hosting_access(requested_at);`
 
 func openSQLite(path string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {

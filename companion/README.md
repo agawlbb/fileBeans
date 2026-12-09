@@ -702,6 +702,24 @@ it cannot publish protected content. The broker lease lasts through a local
 stream. Protected metadata that becomes unavailable can still have its hosting
 revoked from Settings.
 
+Every request under `/h/` writes a row to `fb_hosting_access` in the companion's
+MariaDB or SQLite database, including HEAD, range requests and failed attempts.
+Rows contain the public hosting ID (empty for invalid identifiers), request time
+as Unix microseconds, HTTP method, direct peer IP, `X-Forwarded-For`, user agent,
+response status, bytes written and duration in milliseconds. Forwarded addresses
+are recorded as supplied; they are not verified client identities. Headers are
+bounded to 1,024 bytes. Query strings, authorization headers and private source
+paths are not recorded. Bytes written are not proof of a completed download.
+Hosting management and casting requests do not create hosting access rows.
+
+Access records persist across expiry, revocation and restarts; there is no
+automatic pruning. Writes run after each response, with a five-second database
+timeout independent of client cancellation. A failed write reports
+`Public hosting access database write failed` to the service log without changing
+the response; no retry queue is retained. Deploy the API and apply its explicit
+`-migrate` schema step to create the table on existing installations. This
+server-only logging change needs no iOS app build.
+
 Deployment must proxy the companion base path's `/h/` routes as well as `/v1/`;
 the existing all-path companion proxy can do this without a separate website or
 landing page. Management endpoints retain bearer authentication. This source

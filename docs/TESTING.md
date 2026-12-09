@@ -1412,3 +1412,33 @@ The raw successful simulator artifact16301591250 and superseded cancelled-run
 artifact16300690673 were reviewed through CI diagnostics and removed; no local
 result bundle was downloaded. Physical Chromecast privacy/idle checks remain
 manual; XCTest does not emulate receiver firmware or the TV panel.
+
+## Public hosting access records — December 9, 2026
+
+`fb_hosting_access` stores one row per `/h/` request in MariaDB and SQLite.
+Focused verification passed with the race detector:
+
+```sh
+go test -race -p 2 ./internal/service -run 'TestHostingAccess|TestHostingFileBoundaries|TestFilesystemRangeAndBoundary|TestSQLite|TestExplicitPiSchema' -count=1 -timeout=120s
+FILEBEANS_TEST_CONFIG=/home/dev/projects/.test-config/emailwatch.json go test -race -p 2 ./internal/service -run '^TestHostingDatabase$' -count=1 -timeout=120s
+go vet -p 2 ./internal/service
+```
+
+Coverage includes local and Drive downloads, HEAD, byte ranges, missing/revoked
+links, invalid identifiers/methods, timestamp/address/status/byte accuracy,
+bounded UTF-8 headers, client cancellation/partial writes, handler aborts and
+database-write failures. Management requests do not create access records.
+SQLite upgrades preserve existing operations; both database migrations are
+repeatable and access rows persist after revocation and database reopening.
+The MariaDB regression checks all three initial download/HEAD/range rows and
+their combined 13 response bytes. Existing protected-file boundaries still pass.
+
+Verification used the installed development image with two CPUs, 2 GiB memory
+and swap limit, 128 PIDs and a separate 3 GiB disk-backed scratch filesystem.
+Only the VM `.test-config` database was used. The disposable container,
+`.build/hosting-access-tests` mount, backing `.ext4` file and all temporary
+caches were removed; an independent database query confirmed zero remaining
+`fb_operations`/`fb_hosting_access` test tables. No task artifacts remain.
+
+Source verification is finished. API deployment and its explicit `-migrate`
+step remain pending; this change requires no iOS app build.

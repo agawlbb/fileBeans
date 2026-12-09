@@ -75,12 +75,21 @@ func (s *Service) Close() {
 	s.db.Close()
 }
 func (s *Service) Migrate() error {
-	schema := Schema
-	if s.config.SQLite != "" {
-		schema = sqliteSchema
+	return migrateSchema(s.db, s.config.SQLite != "")
+}
+
+func migrateSchema(db *sql.DB, sqlite bool) error {
+	if sqlite {
+		_, err := db.Exec(sqliteSchema)
+		return err
 	}
-	_, e := s.db.Exec(schema)
-	return e
+	// Execute separately: MySQL connections do not enable multiStatements.
+	for _, schema := range []string{operationsSchema, hostingAccessSchema} {
+		if _, err := db.Exec(schema); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Explicit schema maintenance does not start a broker or any filesystem worker.
@@ -88,10 +97,8 @@ func (s *Service) Migrate() error {
 func MigrateConfig(c Config) error {
 	var d *sql.DB
 	var e error
-	schema := Schema
 	if c.SQLite != "" {
 		d, e = openSQLite(c.SQLite)
-		schema = sqliteSchema
 	} else {
 		d, e = openDB(c.DSN)
 	}
@@ -99,8 +106,7 @@ func MigrateConfig(c Config) error {
 		return e
 	}
 	defer d.Close()
-	_, e = d.Exec(schema)
-	return e
+	return migrateSchema(d, c.SQLite != "")
 }
 func (s *Service) Run(ctx context.Context) {
 	s.events().running.Store(true)

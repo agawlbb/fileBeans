@@ -160,17 +160,18 @@ func TestDatabaseWorkflow(t *testing.T) {
 	}
 	defer db.Close()
 	var count int
-	if e = db.QueryRow("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='fb_operations'").Scan(&count); e != nil {
+	if e = db.QueryRow("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('fb_operations','fb_hosting_access')").Scan(&count); e != nil {
 		t.Fatal(e)
 	}
 	if count != 0 {
-		t.Fatal("refusing to modify a pre-existing fb_operations table")
+		t.Fatal("refusing to modify pre-existing fileBeans tables")
 	}
 	s := &Service{db: db, config: Config{Rclone: testRcloneBinary(t), State: t.TempDir(), Token: strings.Repeat("t", 32), Roots: []Root{{Name: "vps", Path: t.TempDir()}, {Name: "samba", Path: t.TempDir()}}}}
 	if e = s.Migrate(); e != nil {
 		t.Fatal(e)
 	}
 	defer db.Exec("DROP TABLE fb_operations")
+	defer db.Exec("DROP TABLE fb_hosting_access")
 	vps, share := s.config.Roots[0].Path, s.config.Roots[1].Path
 	t.Run("archive-sync", func(t *testing.T) { testArchiveSyncDatabase(t, s) })
 	t.Run("archive-links", func(t *testing.T) { testArchiveDatabase(t, s) })
