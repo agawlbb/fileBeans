@@ -16,6 +16,10 @@ on:
         description: Existing signed-build run to upload without rebuilding
         type: string
         required: false
+      retained_upload_on_xcode:
+        description: Use standard xcode-27 for a retained IPA upload
+        type: boolean
+        default: false
       signed_artifact_sha256:
         description: Required SHA-256 of the existing IPA
         type: string
@@ -67,8 +71,8 @@ jobs:
   release:
     needs: preflight
     if: inputs.operation == 'build' || inputs.operation == 'upload'
-    # Retained IPAs need transport only; compilation keeps the pinned SDK runner.
-    runs-on: ${{ inputs.signed_artifact_run != '' && 'macos-15' || 'xcode-27' }}
+    # Retained uploads can use either standard pool; builds keep the pinned SDK.
+    runs-on: ${{ inputs.signed_artifact_run != '' && !inputs.retained_upload_on_xcode && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 60
     environment: testflight
     env:
