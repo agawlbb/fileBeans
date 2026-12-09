@@ -67,7 +67,8 @@ jobs:
   release:
     needs: preflight
     if: inputs.operation == 'build' || inputs.operation == 'upload'
-    runs-on: xcode-27
+    # Retained IPAs need transport only; compilation keeps the pinned SDK runner.
+    runs-on: ${{ inputs.signed_artifact_run != '' && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 60
     environment: testflight
     env:
@@ -79,6 +80,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Select Xcode and generate project
+        if: inputs.signed_artifact_run == ''
         run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app
           python3 scripts/check-apple-sdk.py
