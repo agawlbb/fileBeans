@@ -19,13 +19,25 @@ pass; synthetic files/grants removed. FUSE Go race checks and13 receiver tests
 cover actual protected media, lock denial, no persistent lease and activity
 cancellation. Production protected data remained locked.
 
-Signed build70 run48429533727 passes on standard xcode-27; native validation
-48429528079 and upload are pending. In-memory inspection confirms filebeans://,
+TestFlight0.1.0(70) is delivered to the unchanged Joe internal group, tag
+testflight/0.1.0-70 at implementation source d969ca0. Native validation
+[48429528079](https://github.com/agawlbb/fileBeans/actions/runs/48429528079)
+passes217 unit/10UI tests, all first attempts, no retries/failures. New launch URI
+and actual SDK music/video/photo picker open/reopen pass. Signed build
+[48429533727](https://github.com/agawlbb/fileBeans/actions/runs/48429533727) and
+retained upload [48433848925](https://github.com/agawlbb/fileBeans/actions/runs/48433848925)
+pass on standard xcode-27, including checksum verification and credential cleanup.
+Apple build e8daabc7-b3b7-4489-aa5e-43e9b52c97e6 independently reports VALID /
+IN_BETA_TESTING, not expired, encryption false and auto-notify true. Existing Joe
+group build list contains70; audience unchanged. Build-side betaGroups GET was
+forbidden; group-side builds readback verifies membership. No public app submission.
+In-memory inspection confirms filebeans://,
 existing GoogleOAuth scheme, receiver5B0E6624, direct GoogleCast dylib, app/two
 extensions and three distribution profiles. IPA8,246,291 bytes,
 SHA2565d42d82f86260f14db708a98e72c87e8d4266d7abcfa7c65216bb5679545916e.
 Artifact ZIP SHA256423fd575ed4762cc781220adac0d07cb5fba936064cd263de4f132d93f5aa747.
-Retain signed artifact16347111351 only until successful verified delivery.
+Delivered signed artifact16347111351 and reviewed simulator artifact16349136880
+are deleted; all three task runs have zero artifacts. No app build remains pending.
 
 Owner console action: publish Custom Receiver5B0E6624 unlisted, with receiver URL
 https://files.coffeybean.com/companion/cast/receiver/index.html, iTunes6835142643,

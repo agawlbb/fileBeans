@@ -642,7 +642,7 @@ Register a Custom Web Receiver pointing to the deployed HTTPS
 `/cast/receiver/index.html` under the server external base path. Configure its
 8-character application ID as `CAST_RECEIVER_APP_ID` in the app build settings
 (or `Config/Local.xcconfig`). The tracked application ID is 5B0E6624, configured for the deployed VPS
-receiver and TestFlight 69. Google Cast SDK 4.8.6 is pinned in `project.yml` using its
+receiver and TestFlight 70. Google Cast SDK 4.8.6 is pinned in `project.yml` using its
 `GoogleCastDynamic` product, which packages the framework and its resources.
 The app imports the GoogleCast binary module and explicitly links its framework
 for app/test consumers sharing the Swift package. The static product requires

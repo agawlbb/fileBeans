@@ -7,8 +7,12 @@ checks pass with race detection in an isolated FUSE container using actual
 gocryptfs. Images, audio and video succeed while unlocked, original bytes remain
 unchanged, public hosting is still denied, manual lock succeeds with no persistent
 cast lease, and media/activity requests fail afterward. Ordinary grants expose no
-activity endpoint. Swift/source/plist checks pass; native validation and build 70
-are pending. Physical TV playback and power-cycle checks remain manual.
+activity endpoint. Swift/source/plist checks pass. Native48429528079 passes217 unit/10UI tests,
+all first attempts, no retries/failures, including launch-only URI and actual
+music/video/photo SDK picker open/reopen. Signed48429533727 and retained upload
+48433848925 pass on standard xcode-27. Build70 is independently VALID /
+IN_BETA_TESTING in existing Joe group. Physical TV/power-cycle acceptance remains
+manual; owner Google receiver publication is not verified.
 
 ## Idle worker notifications — December 7, 2026
 
