@@ -1,3 +1,42 @@
+## Public hosting access logging — VPS deployed December 9, 2026
+
+Finished and verified: source `2f3b053`, infrastructure pin `8b2ffe8`, live
+`filebeans-api:2f3b053-hosting-access`. Image manifest
+`sha256:5978c2337cf319a9c8ed769f10e05f9d07d1ee1c176fa24fcd44abda6636d43e`,
+config `sha256:a23bdaa3e3c12165dd298b828433fbe91be054b1f0aaa5427ccd3878810729cd`;
+VM export SHA-256
+`bcf3a0ad00a318f8e7052bec9c3d81f3729ca272510e11dfdcab9b2aabddb906`.
+Prepared and running API SHA-256:
+`c7be75c6ad638af1203a9236b575ee3667a3aaaa3939e2a2ae6f904aed8422c1`.
+
+Applied the prepared additive `fb_hosting_access` schema through the existing
+database administrator client; runtime credentials retain their DML-only role.
+Verified all ten columns. No existing hosting or operation records were migrated
+or rewritten. Existing full-database backup selection includes the new table.
+The packaged `-schema` output matches the prepared migration.
+
+An idle archive/file-job boundary and temporary archive drain protected cutover.
+Only the API container was replaced with `--no-build --no-deps`; its complete
+HostConfig/mounts, both private configuration hashes and fourteen unrelated
+container identities/start times match preflight. The broker, supervisor, rclone
+and gocryptfs hashes are unchanged. API retains 2 GiB/no swap/128 PIDs/shares1024,
+zero restart count and no OOM. Media worker, Pi and mobile runtime are unchanged.
+
+Public HTTPS verification used one unique ordinary text file and hosting link:
+GET 200, HEAD 200, Range 206, wrong filename 404 and revoked link 404 each
+persisted an accurate row with response bytes, direct peer and forwarded
+addresses. Authenticated capabilities retain publicHostingV1/castingV1;
+anonymous capabilities remain 401. Synthetic file/link and their exact operation
+and access rows were removed without clearing other access history.
+
+Cleanup verified: VPS `.next-hosting-access`, drain and runtime-export container
+are absent; superseded unreferenced `226558e-casting` image removed. VM
+`.build/hosting-deploy`, `.build/hosting-builder`, both dot-prefixed ext4 backing
+files, task controllers, copied runtime, build context, exports and temporary
+caches are absent. Local verification image removed; shared builder stopped and
+original state restored. VM137 GiB/VPS33 GiB free. No task artifacts or requested
+deployment/app build remain pending.
+
 ## Chromecast casting — TestFlight 68 and VPS deployment, December 9, 2026
 
 Requested deployment and release finished and verified. **0.1.0 (68)** is

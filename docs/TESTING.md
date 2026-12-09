@@ -1440,5 +1440,7 @@ Only the VM `.test-config` database was used. The disposable container,
 caches were removed; an independent database query confirmed zero remaining
 `fb_operations`/`fb_hosting_access` test tables. No task artifacts remain.
 
-Source verification is finished. API deployment and its explicit `-migrate`
-step remain pending; this change requires no iOS app build.
+Source verification and the requested VPS rollout are finished and verified.
+The additive migration and five live public request/access-row checks passed;
+synthetic files/rows were removed. See the December 9 public hosting entry in
+RELEASING.md. No requested deployment or iOS app build remains pending.
