@@ -1449,26 +1449,33 @@ RELEASING.md. No requested deployment or iOS app build remains pending.
 
 The reported TestFlight68 failure occurs when tapping the visible TV button.
 Earlier viewer fixtures supplied no castSource and could not reach SDK startup.
-The DEBUG fixture now provides casting-enabled music, video and photo entries;
-three UI cases tap the real Cast control, assert the app remains foreground
-with the Casting panel visible, dismiss, then reopen it. They exercise SDK
-initialization and reuse without connecting to a receiver or real server.
-CastStartupTests separately verifies that creating the coordinator leaves
-GCKCastContext uninitialized.
+The DEBUG fixture now supplies casting-enabled music, video and photo entries.
+Three UI cases tap the real Cast control, assert the app remains foreground
+with the Casting panel visible, dismiss, then reopen it. They exercise actual
+SDK startup and reuse without a receiver connection or real server.
+CastStartupTests directly verifies GCKCastContext remains uninitialized when
+the app coordinator is created.
 
-Source b2f9534 switches the same pinned SDK4.8.6 from GoogleCastStatic to
-GoogleCastDynamic. The former integration omitted Google's required static
-linker/resource setup; the dynamic product packages its own framework/resources.
-No current phone crash trace was available, so the exact reported exception
-has not been confirmed. Lazy initialization, explicit discovery, receiver
-clearing and server behavior are unchanged.
+Source a8fa1c9 uses the same pinned SDK4.8.6 through GoogleCastDynamic, imports
+the GoogleCast binary module, and explicitly links its framework in app/tests
+when SwiftPM shares the product wrapper. The old static integration omitted
+required linker setup. The dynamic framework includes its UI resources.
+SDK initialization remains lazy; explicit discovery and receiver clearing are
+preserved. No current phone crash trace was available, so its exact exception
+has not been confirmed.
 
-Signed archive/export48367013614 and source/config checks (105 Swift files)
-pass. Initial simulator compilation48367006671 required the new unit-test
-target to explicitly link GoogleCastDynamic; test-only source7bce8bc corrects
-that dependency. Rerun48370856221 attempts1/2 failed hosted acquisition
-after15minutes each, before executing steps. The new runtime cases have not
-executed, so first-tap/reopen and idle assertions remain unverified.
-No successful simulator result or TestFlight69 release is claimed.
-The reviewed compile-failure artifact was deleted; no result bundle was
-downloaded. Physical Chromecast privacy/idle acceptance remains manual.
+[Native validation48386266573](https://github.com/agawlbb/fileBeans/actions/runs/48386266573)
+passed on standard xcode-27: **217 unit tests and nine UI tests**, all first
+attempts, no retries/unresolved failures. Both CastImageTests, CastStartupTests
+and all three Cast picker startup/reopen cases pass. Source/configuration checks
+also pass for105 Swift files.
+
+[Signed build48386272567](https://github.com/agawlbb/fileBeans/actions/runs/48386272567)
+passes archive/export and credential cleanup. Bounded in-memory IPA inspection
+confirms direct GoogleCast dylib loading,384 framework UI resources,
+receiver5B0E6624, app/two extension identities and three distribution profiles.
+IPA SHA-256 e2d51dcc9b1b76df85378d1de4a5f9565b13901e1b483c9a5b0c107b246db097.
+The reviewed result artifact16327238314 was removed; no result bundle or IPA
+was saved on the VM. Publication status is recorded in RELEASING.md.
+Physical Chromecast playback, privacy and idle-traffic acceptance remain manual;
+these tests establish app startup behavior, not television firmware behavior.
