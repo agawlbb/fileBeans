@@ -1,36 +1,53 @@
-## Cast picker startup repair — TestFlight69 upload pending, December 9, 2026
+## Cast picker startup repair — TestFlight 69 delivered, December 9, 2026
 
-Source a8fa1c995196cf2629a418b7a3e9315ddfac98b2 corrects the incomplete
-Cast SDK integration behind the reported TV-button crash in build68:
-GoogleCastDynamic4.8.6 with its resources, direct GoogleCast module imports
+Requested release finished and verified: **0.1.0 (69)** is available to the
+existing Joe internal TestFlight group. App source
+`a8fa1c995196cf2629a418b7a3e9315ddfac98b2`, tag `testflight/0.1.0-69`.
+
+The repair follows the reported build 68 crash when tapping the visible TV
+button. It replaces the incomplete static SDK integration with the pinned
+GoogleCastDynamic 4.8.6 product and its resources, direct GoogleCast imports,
 and explicit framework links for app/test consumers. SDK startup remains lazy;
-discovery and receiver privacy behavior are preserved. The exact phone
-exception is unavailable through Apple feedback.
+discovery and receiver clearing behavior are preserved. The exact phone
+exception was unavailable through Apple feedback.
 
-[Native validation48386266573](https://github.com/agawlbb/fileBeans/actions/runs/48386266573)
-passes **217 unit/nine UI tests**, all first attempts. The real picker opens
-and reopens from music, video and photos; creating the coordinator leaves
-GCKCastContext uninitialized. No retries or unresolved failures.
+[Native validation 48386266573](https://github.com/agawlbb/fileBeans/actions/runs/48386266573)
+passes **217 unit tests and nine UI tests**, all first attempts, no retries or
+unresolved failures. Actual SDK first-tap/reopen cases pass for music, video and
+photos. Creating the coordinator leaves GCKCastContext uninitialized; casting
+image geometry/original-preservation checks also pass.
 
-[Signed build48386272567](https://github.com/agawlbb/fileBeans/actions/runs/48386272567)
+[Signed build 48386272567](https://github.com/agawlbb/fileBeans/actions/runs/48386272567)
 passes archive/export and credential cleanup on standard xcode-27.
-Bounded in-memory inspection verifies direct GoogleCast dylib loading,384 UI
-resources, receiver5B0E6624, two extension identities and three distribution
-profiles. IPA SHA-256
-e2d51dcc9b1b76df85378d1de4a5f9565b13901e1b483c9a5b0c107b246db097;
-ZIP SHA-256
-3ae90f5dfea983f3dde623be33731332d71a0855ad236adc9f8bb851113099a6.
+Bounded in-memory IPA inspection verifies direct GoogleCast dylib loading,
+384 framework UI resources, receiver 5B0E6624, app/two extension identities and
+three distribution profiles. IPA size 8,244,442 bytes; SHA-256
+`e2d51dcc9b1b76df85378d1de4a5f9565b13901e1b483c9a5b0c107b246db097`.
+Artifact ZIP SHA-256
+`3ae90f5dfea983f3dde623be33731332d71a0855ad236adc9f8bb851113099a6`.
 
-[Retained-package upload48392265220](https://github.com/agawlbb/fileBeans/actions/runs/48392265220)
-passed preflight and is waiting for standard macos-15 capacity.
-No additional compilation is needed. TestFlight69 publication remains pending
-upload, Apple VALID/IN_BETA_TESTING and existing Joe-group access verification.
-Signed artifact16324973966 is retained solely for that pending delivery; remove
-after successful verification or abandonment. Reviewed successful simulator
-artifact16327238314 and all superseded candidates/failure results are deleted.
-No IPA/result bundle was saved locally. No server rollout; the newer public
-hosting access logging deployment below remains current.
-Physical Chromecast playback/privacy/idle acceptance remains manual.
+[Upload 48395490551](https://github.com/agawlbb/fileBeans/actions/runs/48395490551)
+passes retained-IPA verification, upload and temporary credential cleanup on
+standard xcode-27, without recompiling. Earlier macos-15 transport 48392265220
+never acquired a runner and sent no package; GitHub reported macOS ARM capacity
+constraints. Workflow 2ee11cc allows either hard-coded standard transport pool
+through a boolean input; compilation remains pinned to xcode-27.
+
+Apple build `ba9bbe4d-0842-4d1a-b60c-9fc4cf588bb7` is independently rechecked
+**VALID / IN_BETA_TESTING**, not expired, non-exempt encryption false,
+auto-notify enabled, and present in the unchanged Joe group. No public
+submission or audience expansion.
+
+Delivered signed artifact 16324973966, reviewed successful simulator artifact
+16327238314, and all superseded candidates/failure results are deleted.
+All nine task workflow runs have zero retained artifacts. No IPA/result bundle
+was saved on the VM; the bounded inspection container is absent. VM has 137 GiB
+free and about 2.9 GiB available RAM. Permanent signing credentials are preserved.
+
+No server deployment was required; the newer public hosting access logging
+rollout below remains current. No deployment or app build remains pending.
+Physical Chromecast playback, privacy/power-cycle and idle-traffic acceptance
+remain manual; native tests do not establish television firmware behavior.
 
 ## Public hosting access logging — VPS deployed December 9, 2026
 

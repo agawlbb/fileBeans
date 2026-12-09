@@ -641,9 +641,11 @@ Register a Custom Web Receiver pointing to the deployed HTTPS
 `/cast/receiver/index.html` under the server external base path. Configure its
 8-character application ID as `CAST_RECEIVER_APP_ID` in the app build settings
 (or `Config/Local.xcconfig`). The tracked application ID is 5B0E6624, configured for the deployed VPS
-receiver. Google Cast SDK 4.8.6 is pinned in `project.yml` using its
+receiver and TestFlight 69. Google Cast SDK 4.8.6 is pinned in `project.yml` using its
 `GoogleCastDynamic` product, which packages the framework and its resources.
-The static product requires additional linker flags and resource integration.
+The app imports the GoogleCast binary module and explicitly links its framework
+for app/test consumers sharing the Swift package. The static product requires
+additional linker flags and resource integration.
 The receiver and media must share an HTTPS origin; external base paths such as
 `/companion/` are supported. A phone-only VPN route or phone-pinned self-signed
 certificate does not give a Chromecast equivalent access. Test the actual
