@@ -1,4 +1,4 @@
-## Actual CAF startup regression — prepared
+## Actual CAF startup regression — receiver deployed
 
 The owner confirms the script-host correction left build71 behavior unchanged.
 Actual Google CAF in bounded headless Chromium reproduces uncaught
@@ -17,8 +17,12 @@ Stop, revocation, activity and privacy checks. The actual Go receiver policy
 handler regression passes with race detection. No new native app build.
 
 All temporary bounded browser profiles/cache and Go scratch/container/backings
-are removed. Deployment and live-source acceptance remain pending fresh explicit
-approval. Prior script-host correction alone remains live.
+are removed. Authorized b6ff571/35c72b2 receiver deployment passes full Caddy validation
+and graceful reload at128MiB/no-swap/oneCPU/PIDs64. All16 container identities/
+starts/restarts/statuses preserved. Public3assets200/exact source hashes/MIME/
+no-store/no-referrer/single corrected policy, anonymous capabilities401 and
+unknown/test assets404 pass. No API restart or app release. Physical TV
+connection acceptance remains pending on build71; no app update is needed.
 
 ## Cast receiver startup policy — December10 UTC, 2026
 

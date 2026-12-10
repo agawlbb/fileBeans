@@ -1,8 +1,8 @@
-## Receiver startup crash — prepared, deployment authorization pending
+## Receiver startup crash — correction deployed and verified
 
 Owner retries build71 after the script-host policy deployment: same TV icon/
 Connecting/timeout behavior. That correction did not resolve the session failure.
-No additional app release or deployment is authorized by that report.
+Owner subsequently explicitly requested Deploy. No app release was requested.
 
 A bounded headless Chromium probe using the actual public Google CAF SDK and
 deployed receiver reproduces an uncaught "Unknown message type - QUEUE_NEXT".
@@ -30,14 +30,24 @@ timer/network work. Actual-handler CSP regression passes with Go race detection.
 Bounded1GiB/no-swap/512MiB-disk browser and2GiB/no-swap/2GiB-disk Go scratch are
 removed after verification; no logs/receiver runtime/profile/credentials retained.
 
-Prepared infrastructure serves the reviewed receiver.mjs at its existing public
-URL and permits only the native IPC endpoint additionally. Static module delivery
-through Caddy avoids an API restart or changing vault lock state. The durable
-live module would be /opt/vps/caddy/conf/filebeans-cast/receiver.mjs, same bytes
-as this repository's receiver source. No production runtime export/image build.
-Deploy only with fresh explicit approval; request is pending. Build71 can use
-this correction, so no app release is proposed or authorized. Separate unreleased
-app diagnostics from917c12a still require fresh authorization/native validation.
+Authorized infrastructure b6ff571 now serves source35c72b2 receiver.mjs at the
+existing public URL with the corrected native IPC policy. Live module
+/opt/vps/caddy/conf/filebeans-cast/receiver.mjs SHA256
+fc0ef8340de2613d5d0381555f9f2dfadcfe252e9ad1968969f436ac5f63a118;
+Caddy fragment SHA2564e868054eb1911a8c93bcdf288e6d618850abed01ba9e482e3949636a47d7f94.
+128MiB/no-swap/oneCPU/PIDs64 isolated validation used the exact existing image,
+pull never. Atomic installation/graceful reload passed; all16 container IDs/
+start times/restarts/statuses unchanged. No API restart, vault-state change,
+image build/export/download or app release. Build71 uses this server correction.
+
+Independent public HTTPS confirms all3 assets200/exact source bytes/MIME/no-store/
+no-referrer/single corrected policy, anonymous capabilities401 and unknown/test
+assets404. Physical TV connection still requires owner retry. Candidate module/
+Caddy temporary files and validation container are absent; no disposable artifact
+retained. Installed module is current runtime content maintained from canonical
+source alongside future authorized receiver deployments. No server deploy pending.
+Separate unreleased app diagnostics917c12a still need fresh release authorization
+and native validation; no authorization carries forward.
 
 ## Receiver startup policy — server correction deployed, build71 retained
 
