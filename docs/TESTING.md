@@ -1,3 +1,20 @@
+## Partial discovery and failed connection follow-up — December9, 2026
+
+Owner reports two Google speakers found by71, TVs missing, Copy Diagnostics
+hidden as soon as any device appears, and speaker chirp followed by connection
+failure. Cast works outside fileBeans; no more network/device questions.
+Prepared72 keeps diagnostics in the toolbar for every list/session state,
+requests active scan while choosing, and retains bounded/redacted SDK error
+chains and model/type metadata after failure. No raw transport/media logging,
+extra probes, automatic uploads or new idle timer.
+
+Unit additions check optional SDK callback Objective-C selectors, underlying
+NSError preservation/redaction, and expired/superseded attempt tokens.
+UI checks require discoveryActive=true/passiveScan=false, first/repeated opens,
+foreground/resume and the toolbar copy action. Source108Swift/plist/isolation
+checks pass; native validation and explicitly authorized release72 pending.
+Physical TV discovery and actual receiver launch/playback remain unconfirmed.
+
 ## Cast discovery diagnostics — December9, 2026
 
 Owner reports build70 still finds no devices with receiver5B0E6624 published,

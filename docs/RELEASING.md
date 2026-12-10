@@ -1,3 +1,30 @@
+## Partial Cast discovery / connection diagnostics — release72 preparation
+
+Owner explicitly authorizes an app release before going to bed. No further
+questions tonight; assume Google Cast works correctly outside fileBeans.
+No server deployment or receiver registration change is needed for this app
+patch. Build71 finds two Google speakers but no TVs; selecting a speaker chirps
+and then reports a connection failure. TV visibility and speaker connection
+root causes remain unconfirmed.
+
+Prepared72 moves Copy Diagnostics to an unconditional Casting toolbar so it
+remains available with nonempty lists, while connecting, after failure and while
+connected. It explicitly requests non-passive discovery only while choosing a
+device in a visible foreground panel, and stops on background/connection/close.
+The report adds scan mode and found/selected model/type, without device names,
+IDs or addresses. No devices are hidden or reclassified by an app filter.
+
+SDK error domain/code/redacted description and up to three underlying causes
+are retained, including after capture has stopped for connection. Failure
+cancels its timeout; a per-attempt token prevents stale deadlines overwriting
+results or a retry. Failed/ended connection resumes discovery only if the
+chooser is still visible. Ordinary Stop/TV-cleared status is preserved.
+Objective-C selector tests check the optional SDK callback hooks; unit tests
+cover stale timeout ownership and underlying failure/redaction. Existing UI
+checks now require passive=false and toolbar diagnostics.
+Source108Swift/plist/isolation checks pass; native validation/signing/upload72
+are pending. No real-device TV discovery or speaker playback success claimed.
+
 ## Cast discovery diagnostics — TestFlight71 delivered December9, 2026
 
 The explicitly authorized app release is delivered and verified:0.1.0(71),

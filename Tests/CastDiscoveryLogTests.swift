@@ -33,4 +33,30 @@ final class CastDiscoveryLogTests: XCTestCase {
         }
         XCTAssertTrue(report.contains("error=-65570"))
     }
+    func testConnectionFailureRetainsUnderlyingCodesAndRedactsDescriptions() {
+        let underlying = NSError(domain: "socket", code: -65570,
+            userInfo: [NSLocalizedDescriptionKey: "https://private/token Bearer secret 192.168.1.8"])
+        let error = NSError(domain: "CastSDK", code: 103,
+            userInfo: [NSLocalizedDescriptionKey: "Application unavailable", NSUnderlyingErrorKey: underlying])
+        let failure = CastConnectionFailure(error, stage: "SDK start failed")
+        XCTAssertEqual(failure.code, 103)
+        XCTAssertTrue(failure.message.contains("103"))
+        XCTAssertTrue(failure.report.contains("CastSDK"))
+        XCTAssertTrue(failure.report.contains("Application unavailable"))
+        XCTAssertTrue(failure.report.contains("-65570"))
+        for secret in ["https://private", "token", "secret", "192.168.1.8"] {
+            XCTAssertFalse(failure.report.contains(secret))
+        }
+    }
+    func testFailedOrSupersededAttemptCannotOwnAnOldTimeout() {
+        var attempt = CastConnectionAttempt()
+        let first = attempt.begin()
+        XCTAssertTrue(attempt.isCurrent(first))
+        attempt.finish()
+        XCTAssertFalse(attempt.isCurrent(first))
+        let retry = attempt.begin()
+        XCTAssertFalse(attempt.isCurrent(first))
+        XCTAssertTrue(attempt.isCurrent(retry))
+    }
+
 }

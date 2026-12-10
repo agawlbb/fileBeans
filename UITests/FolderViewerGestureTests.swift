@@ -80,6 +80,8 @@ final class FolderViewerGestureTests: XCTestCase {
             XCTAssertTrue(picker.waitForExistence(timeout: 15), "Cast SDK startup must leave the picker open", file: file, line: line)
             XCTAssertEqual(app.state, .runningForeground, file: file, line: line)
             assertDiscoveryActive(app, file: file, line: line)
+            XCTAssertTrue(picker.buttons["Copy Diagnostics"].exists,
+                          "Diagnostics must live in the toolbar, independently of the device list.", file: file, line: line)
             picker.buttons["Done"].tap()
             XCTAssertTrue(castButton.waitForExistence(timeout: 5), file: file, line: line)
         }
@@ -99,7 +101,7 @@ final class FolderViewerGestureTests: XCTestCase {
         app.activate()
         XCTAssertTrue(app.navigationBars["Casting"].waitForExistence(timeout: 10))
         assertDiscoveryActive(app)
-        let copy = app.buttons["Copy Diagnostics"]
+        let copy = app.navigationBars["Casting"].buttons["Copy Diagnostics"]
         XCTAssertTrue(copy.exists)
         copy.tap()
         XCTAssertTrue(app.buttons["Copied"].exists)
@@ -110,7 +112,7 @@ final class FolderViewerGestureTests: XCTestCase {
         let probe = app.staticTexts["Cast Discovery Probe"]
         XCTAssertTrue(probe.waitForExistence(timeout: 10), file: file, line: line)
         let scanning = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            probe.label.contains("active=true")
+            probe.label.contains("active=true") && probe.label.contains("passive=false")
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [scanning], timeout: 15), .completed,
                        "SDK discovery must be active while choosing a device: \(probe.label)", file: file, line: line)

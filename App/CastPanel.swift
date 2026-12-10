@@ -42,9 +42,6 @@ struct CastPanel: View {
                             }
                             if casting.devices.isEmpty {
                                 Text("No devices found").foregroundStyle(.secondary)
-                                Button(diagnosticsCopied ? "Copied" : "Copy Diagnostics") {
-                                    casting.copyDiscoveryDiagnostics(); diagnosticsCopied = true
-                                }
                             }
                         } else { Text("Casting is not configured.") }
                     } else {
@@ -100,7 +97,14 @@ struct CastPanel: View {
                 }.padding()
             }
             .navigationTitle("Casting")
-            .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement:.topBarLeading) {
+                    Button(diagnosticsCopied ? "Copied" : "Copy Diagnostics") {
+                        casting.copyDiscoveryDiagnostics(); diagnosticsCopied = true
+                    }
+                }
+                ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } }
+            }
             .onAppear { casting.openPicker(); position = casting.position; volume = casting.volume }
             .onDisappear { casting.closePicker() }
             .onChange(of:casting.position) { _, value in if !seeking { position = value } }

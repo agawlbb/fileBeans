@@ -40,6 +40,10 @@ final class CastDiscoveryLogBuffer: @unchecked Sendable {
     func append(_ value: String) {
         lock.lock(); defer { lock.unlock() }
         guard enabled else { return }
+        entries.append(Self.redacted(value))
+        if entries.count > Self.lineLimit { entries.removeFirst(entries.count - Self.lineLimit) }
+    }
+    static func redacted(_ value: String) -> String {
         var safe = String(value.prefix(2048))
         for pattern in [
             #"(?i)https?://[^\s<>"']+"#,
@@ -49,11 +53,39 @@ final class CastDiscoveryLogBuffer: @unchecked Sendable {
         ] {
             safe = safe.replacingOccurrences(of: pattern, with: "[redacted]", options: .regularExpression)
         }
-        entries.append(String(safe.prefix(Self.characterLimit)))
-        if entries.count > Self.lineLimit { entries.removeFirst(entries.count - Self.lineLimit) }
+        return String(safe.prefix(Self.characterLimit))
     }
     func report() -> String {
         lock.lock(); defer { lock.unlock() }
         return entries.joined(separator: "\n")
+    }
+}
+
+
+// Only one connection attempt may own the shared connection deadline.
+struct CastConnectionAttempt {
+    private(set) var id: UUID?
+    mutating func begin() -> UUID { let next = UUID(); id = next; return next }
+    mutating func finish() { id = nil }
+    func isCurrent(_ candidate: UUID) -> Bool { id == candidate }
+}
+
+struct CastConnectionFailure {
+    let code: Int
+    let report: String
+    var message: String { "Unable to connect (\(code))." }
+
+    init(_ error: Error, stage: String) {
+        let first = error as NSError
+        code = first.code
+        var lines = ["stage=\(stage)"]
+        var cause: NSError? = first
+        for _ in 0..<3 {
+            guard let current = cause else { break }
+            lines.append(CastDiscoveryLogBuffer.redacted(
+                "domain=\(current.domain) code=\(current.code) reason=\(current.localizedDescription)"))
+            cause = current.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        report = lines.joined(separator: "\n")
     }
 }
