@@ -205,8 +205,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         }
         // Let the SDK accept the discovered device before stopping its scan.
         stopDiscovery()
-        deadline?.cancel()
-        deadline = Task { @MainActor in
+        connectionAttempt.deadline = Task { @MainActor in
             try? await Task.sleep(for:.seconds(20))
             guard !Task.isCancelled, self.connectionAttempt.isCurrent(attempt), !self.connected else { return }
             self.connectionFailed(NSError(domain: "fileBeans.Cast", code: 2,
@@ -217,12 +216,12 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     private func connectionFailed(_ cause: Error, stage: String) {
         let failure = CastConnectionFailure(cause, stage: stage)
         connectionDiagnostic = failure.report
-        connectionAttempt.finish(); deadline?.cancel(); deadline = nil
+        connectionAttempt.finish()
         busy = false; status = ""; error = failure.message
         resumePickerDiscovery("connection failed")
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didStart session: GCKSession) {
-        connectionAttempt.finish(); deadline?.cancel(); deadline = nil
+        connectionAttempt.finish()
         guard attach(session) else {
             connectionFailed(NSError(domain: "fileBeans.Cast", code: 3,
                 userInfo: [NSLocalizedDescriptionKey: "The SDK started a non-Cast session."]), stage: "unexpected session")
@@ -235,14 +234,17 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didResumeSession session: GCKSession) {
         // Reattach controls without sending LOAD or restoring old media.
-        connectionAttempt.finish(); deadline?.cancel(); deadline = nil
+        // A pending clear/load still owns its separate media deadline and busy state.
+        let wasConnecting = connectionAttempt.id != nil
+        connectionAttempt.finish()
         guard attach(session) else {
             connectionFailed(NSError(domain: "fileBeans.Cast", code: 3,
                 userInfo: [NSLocalizedDescriptionKey: "The SDK resumed a non-Cast session."]), stage: "unexpected resumed session")
             return
         }
         connectionDiagnostic = "stage=resumed"
-        busy = false; stopDiscovery(); endDiscoveryLogging(clear: true)
+        if wasConnecting { busy = false }
+        stopDiscovery(); endDiscoveryLogging(clear: true)
         if clearingAfterConnect { clearingAfterConnect = false; stop() }
     }
     @discardableResult private func attach(_ session: GCKSession) -> Bool {

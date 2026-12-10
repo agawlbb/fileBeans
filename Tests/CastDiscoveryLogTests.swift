@@ -59,4 +59,17 @@ final class CastDiscoveryLogTests: XCTestCase {
         XCTAssertTrue(attempt.isCurrent(retry))
     }
 
+    func testFinishingConnectionCancelsOnlyItsOwnedDeadline() {
+        var attempt = CastConnectionAttempt()
+        _ = attempt.begin()
+        let connection = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        let media = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        defer { connection.cancel(); media.cancel() }
+        attempt.deadline = connection
+        attempt.finish()
+        XCTAssertTrue(connection.isCancelled)
+        XCTAssertFalse(media.isCancelled)
+        XCTAssertNil(attempt.deadline)
+    }
+
 }
