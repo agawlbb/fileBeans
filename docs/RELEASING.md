@@ -1,32 +1,51 @@
-## Cast controls cleanup — app source ready, release not requested
+## Cast controls cleanup — TestFlight0.1.0(72) delivered
 
-Owner confirms real video and music casting work after the receiver corrections.
-Current live server is unchanged. Requested app cleanup pauses local media at
-the Cast tap, clarifies controls and removes temporary diagnostic reporting.
+The owner explicitly requested one app release. Build72 is delivered and
+independently verified in the existing Joe internal group. Source
+c7bf4cf53bd7a09a4f889e8fec0021717dc90726, tag testflight/0.1.0-72.
+No server deployment was performed or needed. Future releases/deployments need
+fresh explicit authorization; this one-time request does not carry forward.
 
-Both folder-viewer Cast and global Casting buttons pause before presenting the
-sheet. The current video player is paused and AudioPlaybackSession.pause()
-clears music playback/interruption-resume intent. Existing successful-load pause
-uses the same helper. Closing the panel does not automatically resume local media.
-The two similar sliders were position and unlabeled volume: retain position/time
-and distinguish receiver volume with speaker icons, preserving volume control.
+Folder-viewer Cast and global Casting buttons pause local video/audio before
+the sheet opens; music interruption-resume intent is cleared. Position/time stays;
+speaker icons distinguish the separate receiver-volume slider. Temporary Copy
+Diagnostics, SDK logger capture/filter/delegate, buffers/redaction/model/error
+chain reporting and clipboard export are removed. Normal coded errors and
+connection/media/clear deadlines remain; DEBUG fixture probes are absent in
+Release. Earlier pending diagnostics are superseded by this cleanup.
 
-Removed Copy Diagnostics, Cast SDK logger delegate/filter changes, temporary
-buffer/redaction/model/error-chain reports and clipboard export. Normal coded
-connection failures remain. Attempt token/deadline ownership is retained in
-CastConnectionAttempt.swift, with its two safety tests. Only a DEBUG fixture
-SDK active/passive observation remains for UI tests; Release has no such probe.
-No scan/polling/timer or receiver/server change was added.
+Native [48548812374](https://github.com/agawlbb/fileBeans/actions/runs/48548812374)
+executes221 unit/11UI tests successfully, all first attempts, no failures/retries.
+Cast pause/interruption handling, video/music remaining paused after picker
+dismissal/reopen, diagnostics absence, callback/deadline and SDK foreground/
+discovery cases pass. Swift108-file/plist/config/workflow/isolation checks passed.
+The validation workflow is NOT green: its30-minute test-step limit fired during
+Xcode finalization after both All tests suites had passed (last13:19:00.781UTC,
+timeout13:19:28.044UTC). Test logs show all232 cases passed; the independent signed
+Release archive passed. No timeout/runners/checks were modified and passing
+tests were not repeated solely to obtain a green aggregation step.
 
-108-file Swift syntax/plist/project/workflow/extension-isolation checks and diff
-checks pass. Prepared native regressions cover audio Cast pause suppressing
-interruption resume, video/music remaining paused after picker dismissal/reopen,
-and diagnostics absent while existing actual SDK discovery checks continue.
-Native iOS compilation/tests have not run for this source change: no app build
-or release was requested. The prior unreleased diagnostic additions are superseded
-by this removal; remaining connection stability changes stay in source.
-A new explicitly authorized app build/release with passing native validation
-is the delivery step. No server deployment is needed. No task artifact retained.
+Signed [48548812264](https://github.com/agawlbb/fileBeans/actions/runs/48548812264)
+and retained [upload48557581227](https://github.com/agawlbb/fileBeans/actions/runs/48557581227)
+pass on standard xcode-27, including exact IPA identity/checksum and temporary
+runner credential cleanup. Bounded512MiB/no-swap in-memory inspection verifies
+bundle/build/receiver5B0E6624, both Bonjour declarations, Local Network settings,
+OAuth/filebeans schemes, direct Cast framework loading/resources, signature
+command, callback selectors and three distribution profile identities. App binary
+contains no Copy Diagnostics, CastDiscoveryLog or DEBUG Cast Discovery Probe.
+IPA8255107 bytes, SHA256
+f5d67804156bacaeddaa3588b686c4cf4a6e5fbb2b3a5642ff84a87f38adc507.
+ZIP SHA256c3e6ef13beb0491e653387e0ecf37590a3de411829be53298538a2ea714e5db1.
+
+Apple95ce4832-0e60-4e81-9f91-4d8eac4ec428 independently reports VALID/not expired/
+IN_BETA_TESTING, usesNonExemptEncryption false, autoNotifyEnabled true and Joe
+group membership. Existing audience unchanged; no public submission/invitations.
+
+Delivered signed16407174755 and reviewed simulator result16410680706 deleted.
+All3 task runs48548812374/48548812264/48557581227 have0 artifacts. No local IPA,
+result bundle or staging saved; bounded reader container removed; permanent
+credentials/tools preserved. VM137GiB free. Source/tag/docs pushed and clean.
+No app build/release or server deployment remains pending for this cleanup.
 
 ## Receiver media timer binding — deployed during authorized rollout
 

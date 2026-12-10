@@ -1,21 +1,27 @@
-## Cast pause/control/diagnostic cleanup — source validation only
+## Cast controls cleanup — build72 delivered
 
-Owner confirms physical video/music casting now work on71 with live receiver.
-App-only cleanup pauses local video/audio at either Cast button before sheet
-presentation. Native regression prepared for manual Cast pause during an audio
-interruption suppressing later resume, with queue item/Now Playing state retained.
-Existing picker UI tests wait for playing media, then check video/music paused
-after dismissal and reopening and Copy Diagnostics absent. SDK active/passive
-fixture checks remain DEBUG-only; production log capture/export is removed.
-Position/time stays; speaker icons distinguish the existing volume slider.
+Sourcec7bf4cf/tag testflight/0.1.0-72 delivered. Native48548812374 records221 unit/
+11UI passed, all first attempts, no failures/retries. Cast audio pause suppresses
+interruption resume while retaining the item/Now Playing state; video/music stay
+paused after picker dismissal/reopening. Copy Diagnostics is absent. SDK picker
+active/passive/foreground and optional callbacks/deadline-ownership cases pass.
+Speaker icons distinguish volume from the retained position/time slider.
+Source108Swift/plist/config/workflow/extension-isolation and diff checks passed.
 
-Temporary diagnostic buffer/error-chain/redaction tests are removed with their
-production code. Connection attempt stale-token and separate-deadline tests
-remain under CastConnectionAttemptTests. Coded user errors and privacy/clear
-deadlines remain. Source checks pass108 Swift files/plists/configuration/workflow/
-extension isolation and diff checks. Native regressions are prepared, not executed:
-no app build/release was requested. No unchanged server tests were repeated.
-Live receiver/source hash and server configuration remain unchanged.
+The native workflow timed out during Xcode result finalization after all232
+cases/suites passed; do not report its overall status as green. Last suite passed
+13:19:00.781UTC, step timeout13:19:28.044UTC. Independent signed Release archive/
+export48548812264 passed. Retained upload48557581227 passed exact IPA checks and
+credential cleanup. No timeout/runner/check bypass or repeated passing test suite.
+
+Bounded in-memory IPA inspection confirms identity, profiles, direct SDK/resources/
+selectors and absence of production diagnostics and DEBUG probe. Apple
+95ce4832-0e60-4e81-9f91-4d8eac4ec428 VALID/IN_BETA_TESTING, not expired, encryption
+false, auto-notify true and existing Joe group membership independently verified.
+All3 task runs have0 retained artifacts; reader removed and no local IPA/results/
+staging saved. No new server tests/deployment; live receiver is unchanged.
+Owner had confirmed video/music casting on71 with that receiver. Build72 controls
+are covered by native tests; physical72 UI acceptance is not claimed.
 
 ## Browser timer binding and video acknowledgment — receiver deployed
 

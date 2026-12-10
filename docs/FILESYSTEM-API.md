@@ -642,7 +642,7 @@ Register a Custom Web Receiver pointing to the deployed HTTPS
 `/cast/receiver/index.html` under the server external base path. Configure its
 8-character application ID as `CAST_RECEIVER_APP_ID` in the app build settings
 (or `Config/Local.xcconfig`). The tracked application ID is 5B0E6624, configured for the deployed VPS
-receiver and TestFlight 71. Google Cast SDK 4.8.6 is pinned in `project.yml` using its
+receiver and TestFlight 72. Google Cast SDK 4.8.6 is pinned in `project.yml` using its
 `GoogleCastDynamic` product, which packages the framework and its resources.
 The app imports the GoogleCast binary module and explicitly links its framework
 for app/test consumers sharing the Swift package. The static product requires
@@ -708,11 +708,11 @@ file selection, unlocking or automatic resumption command.
 ### Sender controls
 
 The owner confirms video and audio casting work with build71 and the deployed
-receiver. Current app source pauses local playback synchronously when either
+receiver. TestFlight72 pauses local playback synchronously when either
 Cast icon opens the casting panel. The playback-position slider has elapsed/
 total times; the separate receiver-volume slider has speaker icons.
 
 Temporary Copy Diagnostics, SDK discovery-log capture, report buffers and
-clipboard export are removed from app source. Normal connection errors and
-connection/media/clear deadlines remain. These sender cleanup changes require
-a separately requested app build/release; they are not installed in build71.
+clipboard export are removed in72. Normal connection errors and
+connection/media/clear deadlines remain. These sender cleanup changes
+are delivered in TestFlight72; the server receiver is unchanged.
