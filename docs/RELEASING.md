@@ -1,29 +1,38 @@
-## Partial Cast discovery / connection diagnostics — release72 preparation
+## Cast connection follow-up — release72 preparation
 
-Owner explicitly authorizes an app release before going to bed. No further
-questions tonight; assume Google Cast works correctly outside fileBeans.
-No server deployment or receiver registration change is needed for this app
-patch. Build71 finds two Google speakers but no TVs; selecting a speaker chirps
-and then reports a connection failure. TV visibility and speaker connection
-root causes remain unconfirmed.
+Owner authorizes an app release. Latest phone evidence supersedes the initial
+partial-discovery report: build71 finds the TVs and other Cast devices. Selecting
+a TV shows Connecting in the app and an icon on the TV, then fails within about
+a minute and the icon disappears. Discovery is working; receiver readiness and
+session establishment are the open investigation. Cast works outside fileBeans;
+do not repeat network/device/comparison-app questions.
 
-Prepared72 moves Copy Diagnostics to an unconditional Casting toolbar so it
-remains available with nonempty lists, while connecting, after failure and while
-connected. It explicitly requests non-passive discovery only while choosing a
-device in a visible foreground panel, and stops on background/connection/close.
-The report adds scan mode and found/selected model/type, without device names,
-IDs or addresses. No devices are hidden or reclassified by an app filter.
+Source917c12a prepares72: Copy Diagnostics remains in the Casting toolbar with
+devices, during connection and after failure. Reports retain redacted SDK error
+domain/code/underlying causes and model/type. Chooser scanning is explicitly
+non-passive while visible and foregrounded, stopped otherwise. Connection
+attempt tokens and owned deadlines prevent stale results or cancellation of a
+pending media/Stop privacy deadline. SDK callbacks are tested through their
+Objective-C selectors. These changes do not establish physical connection success.
 
-SDK error domain/code/redacted description and up to three underlying causes
-are retained, including after capture has stopped for connection. Failure
-cancels its timeout; a per-attempt token prevents stale deadlines overwriting
-results or a retry. Failed/ended connection resumes discovery only if the
-chooser is still visible. Ordinary Stop/TV-cleared status is preserved.
-Objective-C selector tests check the optional SDK callback hooks; unit tests
-cover stale timeout ownership and underlying failure/redaction. Existing UI
-checks now require passive=false and toolbar diagnostics.
-Source108Swift/plist/isolation checks pass; native validation/signing/upload72
-are pending. No real-device TV discovery or speaker playback success claimed.
+Signed48455535821 succeeded on standard xcode-27. Artifact16358901740 is retained
+only for the authorized72 upload, then must be deleted. IPA8267447 bytes SHA256
+673da4325eb3db4601af332d9463e1a7a4edb49b4780d18d50d1971348b14d6b;
+ZIP SHA2568ccc48e92533057810185791985bbd13439ec1b3e0b10f5adf28351b0ea3bf42.
+Bounded in-memory inspection verifies build/receiver/Bonjour/local-network,
+schemes, direct SDK linkage/resources, callback selectors and three profiles.
+Native48455532061 attempt1 passed all Cast and11UI tests but failed the existing
+HEVC playback seek expectation on both attempts. The complete native job is
+rerunning on unchanged917c12a; upload remains gated on passing validation.
+
+Receiver startup inspection found a separate concrete defect: the live
+Content-Security-Policy script-src blocks https://ajax.googleapis.com, while the
+current Google CAF SDK dynamically loads its Shaka player script from that host.
+The prepared server correction adds only that exact script origin. A focused
+handler regression checks the entry SDK/player sources and excludes additional
+script permissions; it passes with race detection, along with all13 receiver tests.
+The bounded test container/scratch were removed. Receiver/session success on a physical TV remains unverified.
+Server deployment needs separate explicit authorization; none performed.
 
 ## Cast discovery diagnostics — TestFlight71 delivered December9, 2026
 

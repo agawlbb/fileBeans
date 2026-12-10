@@ -169,6 +169,36 @@ func TestCastImageBoundedAndOriginalUnchanged(t *testing.T) {
 		t.Fatal("image retained")
 	}
 }
+func TestCastReceiverAllowsCAFPlayerScripts(t *testing.T) {
+	auth, public := http.NewServeMux(), http.NewServeMux()
+	new(Service).castRoutes(auth, public)
+	w := httptest.NewRecorder()
+	public.ServeHTTP(w, httptest.NewRequest("GET", "/cast/receiver/index.html", nil))
+	if w.Code != http.StatusOK {
+		t.Fatal(w.Code)
+	}
+	var scripts []string
+	for _, directive := range strings.Split(w.Header().Get("Content-Security-Policy"), ";") {
+		fields := strings.Fields(directive)
+		if len(fields) > 0 && fields[0] == "script-src" {
+			scripts = fields[1:]
+		}
+	}
+	// Verify both the entry SDK and its dynamically loaded player can execute.
+	for _, source := range []string{"'self'", "https://www.gstatic.com", "https://ajax.googleapis.com"} {
+		found := false
+		for _, allowed := range scripts {
+			found = found || source == allowed
+		}
+		if !found {
+			t.Errorf("CAF script source %s blocked by %v", source, scripts)
+		}
+	}
+	if len(scripts) != 3 {
+		t.Fatalf("unexpected script permissions: %v", scripts)
+	}
+}
+
 func TestCastSessionLimitAndReceiverAssets(t *testing.T) {
 	s, _, revision := castFixture(t)
 	for i := 0; i < castSessionLimit; i++ {

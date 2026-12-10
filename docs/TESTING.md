@@ -1,19 +1,22 @@
-## Partial discovery and failed connection follow-up — December9, 2026
+## Cast connection follow-up — December10, 2026
 
-Owner reports two Google speakers found by71, TVs missing, Copy Diagnostics
-hidden as soon as any device appears, and speaker chirp followed by connection
-failure. Cast works outside fileBeans; no more network/device questions.
-Prepared72 keeps diagnostics in the toolbar for every list/session state,
-requests active scan while choosing, and retains bounded/redacted SDK error
-chains and model/type metadata after failure. No raw transport/media logging,
-extra probes, automatic uploads or new idle timer.
+Latest owner evidence: build71 discovers TVs and other Cast devices, launches
+an icon on a selected TV, then fails to connect within about a minute. This
+supersedes the earlier partial-discovery report. No network/device questions.
 
-Unit additions check optional SDK callback Objective-C selectors, underlying
-NSError preservation/redaction, and expired/superseded attempt tokens.
-UI checks require discoveryActive=true/passiveScan=false, first/repeated opens,
-foreground/resume and the toolbar copy action. Source108Swift/plist/isolation
-checks pass; native validation and explicitly authorized release72 pending.
-Physical TV discovery and actual receiver launch/playback remain unconfirmed.
+Prepared72 source917c12a keeps toolbar diagnostics available, retains redacted
+SDK error chains, uses explicit active chooser scans and separates connection
+timeouts from media/Stop deadlines. Source108Swift/plist/isolation checks pass.
+Native48455532061 attempt1 passes Cast callback selectors, all6 discovery/log/
+deadline tests and all11UI tests. An existing HEVC playback seek test fails its
+10-second expectation twice; the full job is rerunning unchanged. No72 upload yet.
+
+Live receiver policy blocks the ajax.googleapis.com player script dynamically
+requested by the current CAF SDK. Prepared server correction allows exactly that
+script host; focused handler regression passes with Go race detection; all13 receiver tests pass.
+The2GiB disk-bounded/2GiB no-swap test container and scratch filesystem were removed. This is a
+confirmed policy mismatch, not yet proof of the physical session failure's sole
+cause. Server deployment requires separate authorization.
 
 ## Cast discovery diagnostics — December9, 2026
 
