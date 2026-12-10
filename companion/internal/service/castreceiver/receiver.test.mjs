@@ -2,6 +2,27 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrivacyDeadline, ProtectedActivity, privacyTimeout, permittedURL, clearPresentation} from "./receiver.mjs";
 
+test("default timers preserve the browser's global receiver", () => {
+  const originalSchedule=globalThis.setTimeout, originalCancel=globalThis.clearTimeout;
+  const jobs=new Map();let next=0;
+  globalThis.setTimeout=function(fn,ms){
+    assert(this==null || this===globalThis,"Browser timers reject a class instance as this");
+    jobs.set(++next,{fn,ms});return next;
+  };
+  globalThis.clearTimeout=function(id){
+    assert(this==null || this===globalThis,"Browser timer cancellation rejects a class instance as this");
+    jobs.delete(id);
+  };
+  try {
+    const deadline=new PrivacyDeadline(()=>{});
+    deadline.loaded();assert.equal(jobs.size,1);assert.equal(jobs.get(deadline.timer).ms,privacyTimeout);
+    deadline.stop();assert.equal(jobs.size,0);
+    const activity=new ProtectedActivity(()=>{},()=>{});
+    activity.start("https://example.test/activity");assert.equal(jobs.size,1);assert.equal(jobs.get(activity.timer).ms,60000);
+    activity.stop();assert.equal(jobs.size,0);
+  } finally {globalThis.setTimeout=originalSchedule;globalThis.clearTimeout=originalCancel;}
+});
+
 test("no timer exists before casting, and none survives stop", () => {
   const jobs = new Map(); let next = 0;
   const clock = new PrivacyDeadline(() => {}, (fn,ms) => {assert.equal(ms,600000); jobs.set(++next,fn); return next;}, id => jobs.delete(id));

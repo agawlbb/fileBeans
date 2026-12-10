@@ -3,7 +3,7 @@ export const privacyTimeout = 10 * 60 * 1000;
 
 // A single conditional deadline, never an idle interval or network poll.
 export class PrivacyDeadline {
-  constructor(clear, schedule = setTimeout, cancel = clearTimeout) {
+  constructor(clear, schedule = (fn, delay) => setTimeout(fn, delay), cancel = id => clearTimeout(id)) {
     this.clear = clear; this.schedule = schedule; this.cancel = cancel;
     this.timer = null; this.playing = false; this.active = false;
   }
@@ -25,7 +25,7 @@ export class PrivacyDeadline {
 
 // Only a loaded protected cast owns this timer and request.
 export class ProtectedActivity {
-  constructor(pulse, denied, schedule = setTimeout, cancel = clearTimeout) {
+  constructor(pulse, denied, schedule = (fn, delay) => setTimeout(fn, delay), cancel = id => clearTimeout(id)) {
     this.pulse = pulse; this.denied = denied; this.schedule = schedule; this.cancel = cancel;
     this.timer = null; this.timeout = null; this.controller = null; this.url = null; this.generation = 0;
   }
