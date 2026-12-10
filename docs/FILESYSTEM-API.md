@@ -650,7 +650,11 @@ additional linker flags and resource integration.
 The receiver script policy must permit both https://www.gstatic.com (CAF) and
 https://ajax.googleapis.com (CAF's dynamically loaded Shaka player). The deployed
 VPS proxy applies this correction to receiver assets; build71 needs no app update
-to use it. Physical session success still needs owner acceptance.
+to use it. The owner reports that correction alone did not resolve connection.
+Further prepared corrections remove unsupported QUEUE_NEXT/PREV interceptors
+(QUEUE_UPDATE still rejects their normalized jump commands) and allow the native
+Cast message socket at ws://localhost:8008/v2/ipc. Deployment is pending fresh
+approval; no app update is needed for these receiver changes.
 The receiver and media must share an HTTPS origin; external base paths such as
 `/companion/` are supported. A phone-only VPN route or phone-pinned self-signed
 certificate does not give a Chromecast equivalent access. Test the actual

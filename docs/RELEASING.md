@@ -1,3 +1,44 @@
+## Receiver startup crash — prepared, deployment authorization pending
+
+Owner retries build71 after the script-host policy deployment: same TV icon/
+Connecting/timeout behavior. That correction did not resolve the session failure.
+No additional app release or deployment is authorized by that report.
+
+A bounded headless Chromium probe using the actual public Google CAF SDK and
+deployed receiver reproduces an uncaught "Unknown message type - QUEUE_NEXT".
+The receiver registers QUEUE_NEXT/PREV interceptors before context.start().
+CAF exposes those enum aliases but requires interception through QUEUE_UPDATE,
+with jump1/-1. Remove only the invalid aliases, keeping QUEUE_UPDATE denied.
+Google reference:
+https://developers.google.com/cast/docs/reference/web_receiver/cast.framework.messages
+
+With the corrected module supplied only inside the test browser, context.start()
+is called and returns. The real SDK then exposes another startup blocker: the
+current CSP blocks ws://localhost:8008/v2/ipc, its native Cast IPC message bus.
+Prepared policy allows that exact endpoint. Browser testing with both corrections
+calls/returns from start without a JS exception or an IPC policy violation; the
+socket now attempts connection and reports ERR_CONNECTION_REFUSED, expected in
+this desktop container without a Cast native service. This proves startup code/
+policy correction, not a physical TV handshake. Cosmetic SDK data-image CSP
+warnings remain; no broader image permissions were added.
+
+The stricter receiver harness now exposes all queue aliases and rejects invalid
+interceptor registration like real CAF. It fails9 tests before the correction
+with the same exception; all14 tests pass after. New startup assertion checks
+one context.start(), custom namespace, normalized queue jumps denied, no idle
+timer/network work. Actual-handler CSP regression passes with Go race detection.
+Bounded1GiB/no-swap/512MiB-disk browser and2GiB/no-swap/2GiB-disk Go scratch are
+removed after verification; no logs/receiver runtime/profile/credentials retained.
+
+Prepared infrastructure serves the reviewed receiver.mjs at its existing public
+URL and permits only the native IPC endpoint additionally. Static module delivery
+through Caddy avoids an API restart or changing vault lock state. The durable
+live module would be /opt/vps/caddy/conf/filebeans-cast/receiver.mjs, same bytes
+as this repository's receiver source. No production runtime export/image build.
+Deploy only with fresh explicit approval; request is pending. Build71 can use
+this correction, so no app release is proposed or authorized. Separate unreleased
+app diagnostics from917c12a still require fresh authorization/native validation.
+
 ## Receiver startup policy — server correction deployed, build71 retained
 
 Latest owner evidence confirms build71 discovers TVs and other Cast devices.

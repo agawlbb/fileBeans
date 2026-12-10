@@ -1,3 +1,25 @@
+## Actual CAF startup regression — prepared
+
+The owner confirms the script-host correction left build71 behavior unchanged.
+Actual Google CAF in bounded headless Chromium reproduces uncaught
+"Unknown message type - QUEUE_NEXT" before context.start. Correcting enum alias
+interception reaches/returns from start and exposes native IPC CSP rejection.
+With both candidate corrections in browser-only interception, start returns,
+there are no JS exceptions/IPC CSP violations, and ws://localhost:8008/v2/ipc
+attempts transport (connection refused on this non-Cast desktop is expected).
+No physical sender/receiver handshake success claimed.
+
+The unit harness now models CAF rejecting NEXT/PREV interceptors and includes
+the exposed aliases. Before source correction9 failures reproduce that exception;
+after,14 tests pass. Startup/custom namespace/normalized queue jump rejection/
+no initial timer/network checks pass, with existing image/audio/video, lock,
+Stop, revocation, activity and privacy checks. The actual Go receiver policy
+handler regression passes with race detection. No new native app build.
+
+All temporary bounded browser profiles/cache and Go scratch/container/backings
+are removed. Deployment and live-source acceptance remain pending fresh explicit
+approval. Prior script-host correction alone remains live.
+
 ## Cast receiver startup policy — December10 UTC, 2026
 
 Owner confirms build71 discovers TVs/other devices, launches an icon, then fails

@@ -39,7 +39,7 @@ const receiverCode = (await readFile(new URL("receiver.mjs",import.meta.url),"ut
 function receiverHarness(activityStatus = 204) {
   const network = [];
   const timers = new Map(), messages = [], requests = [], listeners = {}, events = {}, interceptors = {};
-  let next=0, stopped=false, state="PAUSED", systemStopped=0;
+  let next=0, stopped=false, state="PAUSED", systemStopped=0, starts=0, startOptions;
   const icon={decode:async()=>{}};
   const privacy={style:{display:"flex"},querySelector:()=>icon};
   const photo={style:{},removeAttribute(){this._src=null;},set src(value){this._src=value;queueMicrotask(()=>this.onload?.());},get src(){return this._src;}};
@@ -47,14 +47,18 @@ function receiverHarness(activityStatus = 204) {
   const manager={
     stop(){stopped=true;},play(){state="PLAYING";events.PLAYING?.();},pause(){state="PAUSED";events.PAUSE?.();},seek(){},
     getPlayerState:()=>state,getCurrentTimeSec:()=>12,getDurationSec:()=>200,
-    setMessageInterceptor(type,fn){interceptors[type]=fn;},addEventListener(type,fn){events[type]=fn;},
+    setMessageInterceptor(type,fn){
+      // CAF exposes these aliases but rejects them as interceptor types.
+      if (["QUEUE_NEXT","QUEUE_PREV"].includes(type)) throw new Error("Unknown message type - "+type);
+      interceptors[type]=fn;
+    },addEventListener(type,fn){events[type]=fn;},
     async load(request){assert(interceptors.LOAD(request));state="PLAYING";stopped=false;requests.push(request);}
   };
   const context={getPlayerManager:()=>manager,sendCustomMessage(ns,owner,message){messages.push(message);},
     stop(){systemStopped++;},getSystemVolume:()=>({level:0.5}),canDisplayType:()=>true,
-    addEventListener(type,fn){listeners[type]=fn;},addCustomMessageListener(ns,fn){listeners.command=fn;},start(){}};
+    addEventListener(type,fn){listeners[type]=fn;},addCustomMessageListener(ns,fn){listeners.command=fn;},start(options){starts++;startOptions=options;}};
   const framework={CastReceiverContext:{getInstance:()=>context},
-    messages:{MessageType:{LOAD:"LOAD",QUEUE_LOAD:"QUEUE_LOAD",QUEUE_INSERT:"QUEUE_INSERT",PRELOAD:"PRELOAD"},PlayerState:{PLAYING:"PLAYING",PAUSED:"PAUSED"},StreamType:{BUFFERED:"BUFFERED"},LoadRequestData:class {},MediaInformation:class {}},
+    messages:{MessageType:Object.fromEntries(["LOAD","QUEUE_LOAD","QUEUE_INSERT","QUEUE_UPDATE","QUEUE_REORDER","QUEUE_NEXT","QUEUE_PREV","PRELOAD"].map(x=>[x,x])),PlayerState:{PLAYING:"PLAYING",PAUSED:"PAUSED"},StreamType:{BUFFERED:"BUFFERED"},LoadRequestData:class {},MediaInformation:class {}},
     events:{EventType:Object.fromEntries(["PLAYER_LOAD_COMPLETE","PLAYING","PAUSE","TIME_UPDATE","MEDIA_FINISHED","ERROR"].map(x=>[x,x]))},
     system:{EventType:Object.fromEntries(["STANDBY_CHANGED","VISIBILITY_CHANGED","SYSTEM_VOLUME_CHANGED"].map(x=>[x,x])),MessageType:{JSON:"JSON"}}};
   const globals={cast:{framework},document:{getElementById:id=>id==="privacy"?privacy:photo,querySelector:()=>player},location:new URL("https://example.test/companion/cast/receiver/index.html"),
@@ -66,8 +70,18 @@ function receiverHarness(activityStatus = 204) {
   const load=(kind="image",manual=true)=>({type:"load",kind,manual,requestId:"load",contentType:kind==="image"?"image/jpeg":`${kind}/mp4`,position:42,
     url:`https://example.test/companion/cast/media/${"a".repeat(32)}/${"b".repeat(32)}`,
     revokeUrl:`https://example.test/companion/cast/session/${"a".repeat(32)}/${"b".repeat(32)}`});
-  return {network,timers,messages,requests,listeners,events,interceptors,privacy,photo,player,load,send,flush,isStopped:()=>stopped,exits:()=>systemStopped};
+  return {network,timers,messages,requests,listeners,events,interceptors,privacy,photo,player,load,send,flush,isStopped:()=>stopped,exits:()=>systemStopped,starts:()=>starts,startOptions:()=>startOptions};
 }
+test("receiver reaches CAF start and blocks normalized next/previous queue requests",()=>{
+ const h=receiverHarness();
+ assert.equal(h.starts(),1);
+ assert.equal(h.startOptions().customNamespaces["urn:x-cast:com.filebeans.media"],"JSON");
+ assert.equal(h.interceptors.QUEUE_NEXT,undefined);
+ assert.equal(h.interceptors.QUEUE_PREV,undefined);
+ for(const jump of [-1,1]) assert.equal(h.interceptors.QUEUE_UPDATE({jump}),null);
+ assert.equal(h.timers.size,0);
+ assert.equal(h.network.length,0);
+});
 test("receiver starts benign, rejects automatic LOAD, clears to icon then exits",async()=>{
  const h=receiverHarness();assert.equal(h.privacy.style.display,"flex");assert.equal(h.timers.size,0);
  assert.equal(h.interceptors.LOAD({media:{contentId:"old-sensitive-content"}}),null);

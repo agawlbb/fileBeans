@@ -106,8 +106,8 @@ func (s *Service) castRoutes(auth, public *http.ServeMux) {
 		}
 		w.Header().Set("Content-Type", mime.TypeByExtension(filepath.Ext(asset)))
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		// CAF loads its Shaka player script from ajax.googleapis.com at startup.
-		w.Header().Set("Content-Security-Policy", "default-src 'self' https://www.gstatic.com https://*.google.com; script-src 'self' https://www.gstatic.com https://ajax.googleapis.com; connect-src 'self' https://*.google.com https://*.googleapis.com; img-src 'self'; media-src 'self' blob:; style-src 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
+		// CAF loads Shaka from Google and uses the receiver's local IPC WebSocket.
+		w.Header().Set("Content-Security-Policy", "default-src 'self' https://www.gstatic.com https://*.google.com; script-src 'self' https://www.gstatic.com https://ajax.googleapis.com; connect-src 'self' https://*.google.com https://*.googleapis.com ws://localhost:8008/v2/ipc; img-src 'self'; media-src 'self' blob:; style-src 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
 		w.Write(b)
 	})
 	public.HandleFunc("OPTIONS /cast/media/{id}/{token}", func(w http.ResponseWriter, r *http.Request) { castCORS(w); w.WriteHeader(204) })

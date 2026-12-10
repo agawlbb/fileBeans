@@ -169,7 +169,7 @@ func TestCastImageBoundedAndOriginalUnchanged(t *testing.T) {
 		t.Fatal("image retained")
 	}
 }
-func TestCastReceiverAllowsCAFPlayerScripts(t *testing.T) {
+func TestCastReceiverAllowsCAFStartup(t *testing.T) {
 	auth, public := http.NewServeMux(), http.NewServeMux()
 	new(Service).castRoutes(auth, public)
 	w := httptest.NewRecorder()
@@ -177,11 +177,14 @@ func TestCastReceiverAllowsCAFPlayerScripts(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatal(w.Code)
 	}
-	var scripts []string
+	var scripts, connections []string
 	for _, directive := range strings.Split(w.Header().Get("Content-Security-Policy"), ";") {
 		fields := strings.Fields(directive)
 		if len(fields) > 0 && fields[0] == "script-src" {
 			scripts = fields[1:]
+		}
+		if len(fields) > 0 && fields[0] == "connect-src" {
+			connections = fields[1:]
 		}
 	}
 	// Verify both the entry SDK and its dynamically loaded player can execute.
@@ -196,6 +199,13 @@ func TestCastReceiverAllowsCAFPlayerScripts(t *testing.T) {
 	}
 	if len(scripts) != 3 {
 		t.Fatalf("unexpected script permissions: %v", scripts)
+	}
+	localIPC := false
+	for _, allowed := range connections {
+		localIPC = localIPC || allowed == "ws://localhost:8008/v2/ipc"
+	}
+	if !localIPC || len(connections) != 4 {
+		t.Fatalf("CAF needs its scoped local IPC connection: %v", connections)
 	}
 }
 

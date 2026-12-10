@@ -131,7 +131,9 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
     if (!loading || !current || request.media?.contentId !== current.url || exiting) return null;
     return request;
   });
-  for (const name of ["PRELOAD","QUEUE_LOAD","QUEUE_INSERT","QUEUE_UPDATE","QUEUE_REORDER","QUEUE_NEXT","QUEUE_PREV"]) {
+  // CAF normalizes NEXT/PREV to QUEUE_UPDATE (jump +/-1). Registering those
+  // aliases directly throws before context.start() can complete startup.
+  for (const name of ["PRELOAD","QUEUE_LOAD","QUEUE_INSERT","QUEUE_UPDATE","QUEUE_REORDER"]) {
     const type = cast.framework.messages.MessageType[name];
     if (type) manager.setMessageInterceptor(type, () => null);
   }
