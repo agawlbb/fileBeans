@@ -6,7 +6,7 @@ struct CastSessionAccess: View {
     var body: some View {
         Group {
             if casting.visible {
-                Button("Casting", systemImage:"tv") { showing = true }
+                Button("Casting", systemImage:"tv") { casting.pauseLocalPlayback(); showing = true }
                     .labelStyle(.iconOnly).padding().background(.regularMaterial,in:Capsule()).padding()
             }
         }.sheet(isPresented:$showing) { CastPanel() }
@@ -16,7 +16,6 @@ struct CastSessionAccess: View {
 struct CastPanel: View {
     @ObservedObject private var casting = CastCoordinator.shared
     @Environment(\.dismiss) private var dismiss
-    @State private var diagnosticsCopied = false
     @State private var seeking = false
     @State private var position = 0.0
     @State private var volume = 1.0
@@ -83,11 +82,15 @@ struct CastPanel: View {
                             }.accessibilityLabel("Playback Position")
                             HStack { Text(time(position)); Spacer(); Text(time(casting.duration)) }.monospacedDigit()
                             Button(casting.playing ? "Pause" : "Play",systemImage:casting.playing ? "pause.fill" : "play.fill") { casting.command(casting.playing ? "pause" : "play") }
-                            Slider(value:$volume,in:0...1) { editing in
-                                adjustingVolume = editing
-                                if !editing { casting.command("volume",value:volume) }
-                            }
+                            HStack {
+                                Image(systemName: "speaker.fill").accessibilityHidden(true)
+                                Slider(value:$volume,in:0...1) { editing in
+                                    adjustingVolume = editing
+                                    if !editing { casting.command("volume",value:volume) }
+                                }
                                 .accessibilityLabel("Receiver Volume")
+                                Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
+                            }
                         }
                         Button("Cast Current File",systemImage:"tv") { casting.castCurrent() }
                             .disabled(casting.currentID == nil || casting.busy || casting.status == "TV cleared")
@@ -98,11 +101,6 @@ struct CastPanel: View {
             }
             .navigationTitle("Casting")
             .toolbar {
-                ToolbarItem(placement:.topBarLeading) {
-                    Button(diagnosticsCopied ? "Copied" : "Copy Diagnostics") {
-                        casting.copyDiscoveryDiagnostics(); diagnosticsCopied = true
-                    }
-                }
                 ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } }
             }
             .onAppear { casting.openPicker(); position = casting.position; volume = casting.volume }

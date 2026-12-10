@@ -68,6 +68,16 @@ final class FolderViewerGestureTests: XCTestCase {
         app.launchArguments = ["--folder-viewer-gesture-test", "--folder-viewer-cast-test"] + arguments
         app.launch()
         app.buttons["Open Viewer"].tap()
+        if arguments.contains("--folder-viewer-audio-test") {
+            XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 15), file: file, line: line)
+        } else if arguments.contains("--folder-viewer-video-test") {
+            let probe = app.staticTexts["Playback Probe"]
+            XCTAssertTrue(probe.waitForExistence(timeout: 15), file: file, line: line)
+            let playing = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                self.playbackValue("rate", probe: probe).flatMap(Float.init).map { $0 > 0 } == true
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 15), .completed, file: file, line: line)
+        }
         for _ in 0..<2 {
             let castButton = app.buttons["Cast"]
             XCTAssertTrue(castButton.waitForExistence(timeout: 15), file: file, line: line)
@@ -80,10 +90,17 @@ final class FolderViewerGestureTests: XCTestCase {
             XCTAssertTrue(picker.waitForExistence(timeout: 15), "Cast SDK startup must leave the picker open", file: file, line: line)
             XCTAssertEqual(app.state, .runningForeground, file: file, line: line)
             assertDiscoveryActive(app, file: file, line: line)
-            XCTAssertTrue(picker.buttons["Copy Diagnostics"].exists,
-                          "Diagnostics must live in the toolbar, independently of the device list.", file: file, line: line)
+            XCTAssertFalse(app.buttons["Copy Diagnostics"].exists, file: file, line: line)
             picker.buttons["Done"].tap()
             XCTAssertTrue(castButton.waitForExistence(timeout: 5), file: file, line: line)
+            if arguments.contains("--folder-viewer-audio-test") {
+                XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5), file: file, line: line)
+            } else if arguments.contains("--folder-viewer-video-test") {
+                let paused = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    self.playbackValue("rate", probe: app.staticTexts["Playback Probe"]).flatMap(Float.init) == 0
+                }, object: nil)
+                XCTAssertEqual(XCTWaiter.wait(for: [paused], timeout: 5), .completed, file: file, line: line)
+            }
         }
     }
 
@@ -101,10 +118,7 @@ final class FolderViewerGestureTests: XCTestCase {
         app.activate()
         XCTAssertTrue(app.navigationBars["Casting"].waitForExistence(timeout: 10))
         assertDiscoveryActive(app)
-        let copy = app.navigationBars["Casting"].buttons["Copy Diagnostics"]
-        XCTAssertTrue(copy.exists)
-        copy.tap()
-        XCTAssertTrue(app.buttons["Copied"].exists)
+        XCTAssertFalse(app.buttons["Copy Diagnostics"].exists)
         app.navigationBars["Casting"].buttons["Done"].tap()
     }
 

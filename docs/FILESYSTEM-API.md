@@ -705,16 +705,14 @@ request uses the existing benign-icon clearing flow; there is no instant lock pu
 The iOS sender registers `filebeans://` as a launch-only URI. It supplies no cast,
 file selection, unlocking or automatic resumption command.
 
-### Discovery diagnostics
+### Sender controls
 
-Build71 adds Copy Diagnostics to an empty Casting picker. After opening the
-picker and waiting about ten seconds, copy/paste its report into the support
-conversation if no devices appear. The report records SDK discovery state and
-counts, app/build/iOS/receiver/Bonjour configuration, and a bounded temporary
-discovery log with URLs, bearer values and IP addresses redacted. Capture is
-memory-only while choosing a device; backgrounding/connecting/resuming detaches
-it and closing clears it. Clipboard is local-only and expires after five minutes.
-No automatic upload, persistent log, extra scan/probe or polling is added.
-The owner establishes Google Cast works outside fileBeans; investigate the app
-without repeating network/device/comparison-app questions. Simulator SDK-state
-checks passed; actual device discovery on the phone is still unconfirmed.
+The owner confirms video and audio casting work with build71 and the deployed
+receiver. Current app source pauses local playback synchronously when either
+Cast icon opens the casting panel. The playback-position slider has elapsed/
+total times; the separate receiver-volume slider has speaker icons.
+
+Temporary Copy Diagnostics, SDK discovery-log capture, report buffers and
+clipboard export are removed from app source. Normal connection errors and
+connection/media/clear deadlines remain. These sender cleanup changes require
+a separately requested app build/release; they are not installed in build71.

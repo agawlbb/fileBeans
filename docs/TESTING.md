@@ -1,3 +1,22 @@
+## Cast pause/control/diagnostic cleanup — source validation only
+
+Owner confirms physical video/music casting now work on71 with live receiver.
+App-only cleanup pauses local video/audio at either Cast button before sheet
+presentation. Native regression prepared for manual Cast pause during an audio
+interruption suppressing later resume, with queue item/Now Playing state retained.
+Existing picker UI tests wait for playing media, then check video/music paused
+after dismissal and reopening and Copy Diagnostics absent. SDK active/passive
+fixture checks remain DEBUG-only; production log capture/export is removed.
+Position/time stays; speaker icons distinguish the existing volume slider.
+
+Temporary diagnostic buffer/error-chain/redaction tests are removed with their
+production code. Connection attempt stale-token and separate-deadline tests
+remain under CastConnectionAttemptTests. Coded user errors and privacy/clear
+deadlines remain. Source checks pass108 Swift files/plists/configuration/workflow/
+extension isolation and diff checks. Native regressions are prepared, not executed:
+no app build/release was requested. No unchanged server tests were repeated.
+Live receiver/source hash and server configuration remain unchanged.
+
 ## Browser timer binding and video acknowledgment — receiver deployed
 
 Owner's build71 now connects, then video loading times out and clears. Actual

@@ -52,11 +52,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     @Published private(set) var discoveryProbe = ""
     #endif
     private var pickerOpen = false
-    private let discoveryLog = CastDiscoveryLog()
-    private var previousLoggerFilter: GCKLoggerFilter?
     private var connectionAttempt = CastConnectionAttempt()
-    private var connectionDiagnostic = ""
-    private var selectedDeviceModel = ""
     private var loadedForEpoch = false
     var visible: Bool { connected || busy || !status.isEmpty }
     var configured: Bool { Self.receiverID != nil }
@@ -74,9 +70,16 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         if case .image(_, let image) = content { photo = image; updatePreview() }
         if case .movie(let movie) = content { selectedMovie = movie }
     }
+    func pauseLocalPlayback(content: FolderViewerContent? = nil) {
+        let movie: Movie?
+        if case .movie(let current) = content { movie = current }
+        else { movie = selectedMovie }
+        movie?.player.pause()
+        if let movie, movie.isAudio { movie.audioSession.pause() }
+        AudioPlaybackSession.shared.pause()
+    }
     func openPicker() {
         guard configured else { error = "Casting is not configured."; return }
-        beginDiscoveryLogging(reset: true)
         if context == nil {
             let options = GCKCastOptions(discoveryCriteria: GCKDiscoveryCriteria(applicationID: Self.receiverID!))
             options.disableDiscoveryAutostart = true
@@ -94,8 +97,6 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
                     guard let self else { return }
                     // Keep the visible picker's intent so foregrounding can resume.
                     self.stopDiscovery()
-                    self.discoveryLog.event("background: scanning stopped")
-                    self.endDiscoveryLogging()
                     self.stopSlideshow()
                 }
             })
@@ -103,85 +104,39 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     if self.pickerOpen && !self.connected && !self.busy {
-                        self.resumePickerDiscovery("foreground")
+                        self.resumePickerDiscovery()
                     } else { self.stopDiscovery() }
                 }
             })
         }
         pickerOpen = true
-        if !connected && !busy { resumePickerDiscovery("picker opened") }
-        else { stopDiscovery(); endDiscoveryLogging(clear: true) }
+        if !connected && !busy { resumePickerDiscovery() }
+        else { stopDiscovery() }
     }
     func closePicker() {
         pickerOpen = false; stopDiscovery()
-        endDiscoveryLogging(clear: true)
-        connectionDiagnostic = ""; selectedDeviceModel = ""
     }
     private func stopDiscovery() {
         context?.discoveryManager.passiveScan = true
         context?.discoveryManager.stopDiscovery()
     }
-    private func resumePickerDiscovery(_ event: String) {
+    private func resumePickerDiscovery() {
         guard pickerOpen, !connected, !busy, UIApplication.shared.applicationState == .active else { return }
-        beginDiscoveryLogging(reset: false)
         context?.discoveryManager.passiveScan = false
         context?.discoveryManager.startDiscovery()
-        refreshDevices(); recordDiscoveryState(event)
-    }
-    private func beginDiscoveryLogging(reset: Bool) {
-        guard !connected else { return }
-        discoveryLog.begin(reset: reset)
-        let logger = GCKLogger.sharedInstance()
-        if previousLoggerFilter == nil { previousLoggerFilter = logger.filter }
-        let filter = GCKLoggerFilter()
-        filter.setLoggingLevel(.verbose, forClasses: [
-            "GCK*Discovery*", "GCK*Scanner*", "GCK*DeviceProvider*", "GCK*NetworkMonitor*"
-        ])
-        logger.filter = filter
-        logger.delegate = discoveryLog
-    }
-    private func endDiscoveryLogging(clear: Bool = false) {
-        discoveryLog.end(clear: clear)
-        guard context != nil else { return }
-        let logger = GCKLogger.sharedInstance()
-        logger.delegate = nil
-        if let previousLoggerFilter { logger.filter = previousLoggerFilter }
-        previousLoggerFilter = nil
-    }
-    private func recordDiscoveryState(_ event: String) {
-        guard let manager = context?.discoveryManager else { return }
-        let snapshot = "\(event): active=\(manager.discoveryActive) passive=\(manager.passiveScan) state=\(manager.discoveryState.rawValue) SDK devices=\(manager.deviceCount) listed=\(devices.count)"
-        discoveryLog.event(snapshot)
-        #if DEBUG
-        discoveryProbe = snapshot
-        #endif
-    }
-    func copyDiscoveryDiagnostics() {
-        recordDiscoveryState("snapshot")
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
-        let services = Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String] ?? []
-        let report = [
-            "fileBeans build \(build); iOS \(UIDevice.current.systemVersion)",
-            "receiver=\(Self.receiverID ?? "missing") Bonjour=\(services.joined(separator: ","))",
-            "picker=\(pickerOpen) appState=\(UIApplication.shared.applicationState.rawValue) connected=\(connected) busy=\(busy)",
-            "selected model=\(selectedDeviceModel)",
-            devices.prefix(16).enumerated().map {
-                "device \($0.offset + 1): model=\(CastDiscoveryLogBuffer.redacted($0.element.modelName ?? "unknown")) type=\($0.element.type.rawValue)"
-            }.joined(separator: "\n"),
-            discoveryLog.report(),
-            connectionDiagnostic
-        ].joined(separator: "\n")
-        UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: report]],
-            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
+        refreshDevices()
     }
     func refreshDevices() {
         guard let discovery = context?.discoveryManager else { return }
         devices = (0..<discovery.deviceCount).map { discovery.device(at: $0) }
+        #if DEBUG
+        discoveryProbe = "active=\(discovery.discoveryActive) passive=\(discovery.passiveScan)"
+        #endif
     }
-    func didUpdateDeviceList() { refreshDevices(); recordDiscoveryState("list updated") }
+    func didUpdateDeviceList() { refreshDevices() }
     func didHaveDiscoveredDeviceWhenStartingDiscovery() { refreshDevices() }
     func didStartDiscovery(forDeviceCategory category: String) {
-        refreshDevices(); recordDiscoveryState("SDK discovery started")
+        refreshDevices()
     }
     func didInsert(_ device: GCKDevice, at index: UInt) { refreshDevices() }
     func didRemove(_ device: GCKDevice, at index: UInt) { refreshDevices() }
@@ -189,18 +144,14 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     func connect(_ device: GCKDevice) {
         guard !busy else { return }
         lastDevice = device; busy = true; status = "Connecting…"; error = nil
-        connectionDiagnostic = ""
-        selectedDeviceModel = CastDiscoveryLogBuffer.redacted(device.modelName ?? "unknown")
         let attempt = connectionAttempt.begin()
-        discoveryLog.event("connection requested; model=\(selectedDeviceModel)")
-        endDiscoveryLogging()
         let accepted = context?.sessionManager.startSession(with: device) == true
         // Preserve a synchronous SDK result, including a specific failure,
         // before interpreting the request's Boolean return value.
         guard connectionAttempt.isCurrent(attempt) else { return }
         guard accepted else {
             connectionFailed(NSError(domain: "fileBeans.Cast", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "The SDK rejected the connection request."]), stage: "start rejected")
+                userInfo: [NSLocalizedDescriptionKey: "The SDK rejected the connection request."]))
             return
         }
         // Let the SDK accept the discovered device before stopping its scan.
@@ -209,26 +160,23 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
             try? await Task.sleep(for:.seconds(20))
             guard !Task.isCancelled, self.connectionAttempt.isCurrent(attempt), !self.connected else { return }
             self.connectionFailed(NSError(domain: "fileBeans.Cast", code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "The connection attempt timed out."]), stage: "timeout")
+                userInfo: [NSLocalizedDescriptionKey: "The connection attempt timed out."]))
             _ = self.context?.sessionManager.endSessionAndStopCasting(true)
         }
     }
-    private func connectionFailed(_ cause: Error, stage: String) {
-        let failure = CastConnectionFailure(cause, stage: stage)
-        connectionDiagnostic = failure.report
+    private func connectionFailed(_ cause: Error) {
         connectionAttempt.finish()
-        busy = false; status = ""; error = failure.message
-        resumePickerDiscovery("connection failed")
+        busy = false; status = ""; error = "Unable to connect (\((cause as NSError).code))."
+        resumePickerDiscovery()
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didStart session: GCKSession) {
         connectionAttempt.finish()
         guard attach(session) else {
             connectionFailed(NSError(domain: "fileBeans.Cast", code: 3,
-                userInfo: [NSLocalizedDescriptionKey: "The SDK started a non-Cast session."]), stage: "unexpected session")
+                userInfo: [NSLocalizedDescriptionKey: "The SDK started a non-Cast session."]))
             return
         }
-        connectionDiagnostic = "stage=started"
-        busy = false; status = "Connected"; stopDiscovery(); endDiscoveryLogging(clear: true)
+        busy = false; status = "Connected"; stopDiscovery()
         if clearingAfterConnect { clearingAfterConnect = false; stop() }
         // Connecting is explicit, but starting content remains a separate action.
     }
@@ -239,12 +187,11 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         connectionAttempt.finish()
         guard attach(session) else {
             connectionFailed(NSError(domain: "fileBeans.Cast", code: 3,
-                userInfo: [NSLocalizedDescriptionKey: "The SDK resumed a non-Cast session."]), stage: "unexpected resumed session")
+                userInfo: [NSLocalizedDescriptionKey: "The SDK resumed a non-Cast session."]))
             return
         }
-        connectionDiagnostic = "stage=resumed"
         if wasConnecting { busy = false }
-        stopDiscovery(); endDiscoveryLogging(clear: true)
+        stopDiscovery()
         if clearingAfterConnect { clearingAfterConnect = false; stop() }
     }
     @discardableResult private func attach(_ session: GCKSession) -> Bool {
@@ -255,23 +202,17 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         return true
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didFailToStart session: GCKSession, withError error: Error) {
-        connectionFailed(error, stage: "SDK start failed")
+        connectionFailed(error)
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didEnd session: GCKSession, withError error: Error?) {
         let connecting = connectionAttempt.id != nil ||
             (connected && !loadedForEpoch && pendingStop == nil && status == "Connected")
-        if let error {
-            let failure = CastConnectionFailure(error, stage: "SDK session ended")
-            // Keep the original failure if ending a timed-out/failed attempt
-            // subsequently reports only cancellation.
-            if connectionDiagnostic.isEmpty || connectionDiagnostic == "stage=started" || connectionDiagnostic == "stage=resumed" {
-                connectionDiagnostic = failure.report
-                if connecting { self.error = failure.message }
-            }
+        if connecting, self.error == nil, let error {
+            self.error = "Unable to connect (\((error as NSError).code))."
         }
         connectionAttempt.finish()
         if status == "Connected" || status == "Connecting…" { status = "" }
-        disconnected(); resumePickerDiscovery("session ended")
+        disconnected(); resumePickerDiscovery()
     }
     func castChannelDidDisconnect(_ channel: GCKGenericChannel) {
         // Suspension while locked is not a confirmed stop or clear.
@@ -371,8 +312,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         guard let data = message.data(using:.utf8), let payload = try? JSONSerialization.jsonObject(with:data) as? [String:Any], let type = payload["type"] as? String else { return }
         if type == "loaded", payload["requestId"] as? String == pendingLoad {
             deadline?.cancel(); deadline = nil; pendingLoad = nil; busy = false; loadedForEpoch = true; status = "Casting"
-            selectedMovie?.player.pause()
-            if selectedMovie?.isAudio == true { selectedMovie?.audioSession.pause() }
+            pauseLocalPlayback()
             if grants.count > 1 { let old = Array(grants.dropLast()); grants = Array(grants.suffix(1)); for (connection,id) in old { Task { await revoke(connection,id:id) } } }
             if slideshow { scheduleSlide() }
         } else if type == "status" {

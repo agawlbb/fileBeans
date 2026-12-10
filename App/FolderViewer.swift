@@ -342,6 +342,7 @@ struct FolderViewer: View {
         .overlay(alignment: .bottomTrailing) {
             if let file = session.files.first(where: { $0.id == selected }), file.castSource != nil {
                 Button("Cast", systemImage: "tv") {
+                    CastCoordinator.shared.pauseLocalPlayback(content: cache.contents[file.id])
                     CastCoordinator.shared.select(file, in: session.files, content: cache.contents[file.id])
                     showingCast = true
                 }

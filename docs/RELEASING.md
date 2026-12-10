@@ -1,3 +1,33 @@
+## Cast controls cleanup — app source ready, release not requested
+
+Owner confirms real video and music casting work after the receiver corrections.
+Current live server is unchanged. Requested app cleanup pauses local media at
+the Cast tap, clarifies controls and removes temporary diagnostic reporting.
+
+Both folder-viewer Cast and global Casting buttons pause before presenting the
+sheet. The current video player is paused and AudioPlaybackSession.pause()
+clears music playback/interruption-resume intent. Existing successful-load pause
+uses the same helper. Closing the panel does not automatically resume local media.
+The two similar sliders were position and unlabeled volume: retain position/time
+and distinguish receiver volume with speaker icons, preserving volume control.
+
+Removed Copy Diagnostics, Cast SDK logger delegate/filter changes, temporary
+buffer/redaction/model/error-chain reports and clipboard export. Normal coded
+connection failures remain. Attempt token/deadline ownership is retained in
+CastConnectionAttempt.swift, with its two safety tests. Only a DEBUG fixture
+SDK active/passive observation remains for UI tests; Release has no such probe.
+No scan/polling/timer or receiver/server change was added.
+
+108-file Swift syntax/plist/project/workflow/extension-isolation checks and diff
+checks pass. Prepared native regressions cover audio Cast pause suppressing
+interruption resume, video/music remaining paused after picker dismissal/reopen,
+and diagnostics absent while existing actual SDK discovery checks continue.
+Native iOS compilation/tests have not run for this source change: no app build
+or release was requested. The prior unreleased diagnostic additions are superseded
+by this removal; remaining connection stability changes stay in source.
+A new explicitly authorized app build/release with passing native validation
+is the delivery step. No server deployment is needed. No task artifact retained.
+
 ## Receiver media timer binding — deployed during authorized rollout
 
 Owner confirms build71 now connects and exposes Cast Current File, then video

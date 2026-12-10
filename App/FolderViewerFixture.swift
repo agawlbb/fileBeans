@@ -104,7 +104,7 @@ struct FolderVideoPlaybackProbe: View {
                     let time = movie.player.currentTime()
                     if output.hasNewPixelBuffer(forItemTime: time),
                        output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) != nil { frames += 1 }
-                    status = "time=\(time.seconds);frames=\(frames);item=\(ObjectIdentifier(item));attached=\(movie.player.currentItem === item)"
+                    status = "time=\(time.seconds);frames=\(frames);item=\(ObjectIdentifier(item));attached=\(movie.player.currentItem === item);rate=\(movie.player.rate)"
                     do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
                 }
             }

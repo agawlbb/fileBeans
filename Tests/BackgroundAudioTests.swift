@@ -120,6 +120,29 @@ final class BackgroundAudioTests: XCTestCase {
         XCTAssertEqual(movie.player.rate, 0, "Disconnecting headphones must pause instead of switching to the speaker")
     }
 
+    func testOpeningCastingPausesAudioAndPreventsInterruptionResume() async throws {
+        let client = try client(); defer { client.close() }
+        let session = AudioPlaybackSession(usesSystemAudio: false)
+        let movie = try movie("song.m4a", client: client, session: session)
+        defer { movie.stop() }
+        try session.begin(movie)
+        try await waitUntil { movie.player.currentItem?.status == .readyToPlay }
+        session.play()
+        XCTAssertGreaterThan(movie.player.rate, 0)
+        let item = movie.player.currentItem
+        NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [
+            AVAudioSessionInterruptionTypeKey: NSNumber(value: AVAudioSession.InterruptionType.began.rawValue)
+        ])
+        CastCoordinator().pauseLocalPlayback(content: .movie(movie))
+        NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [
+            AVAudioSessionInterruptionTypeKey: NSNumber(value: AVAudioSession.InterruptionType.ended.rawValue),
+            AVAudioSessionInterruptionOptionKey: NSNumber(value: AVAudioSession.InterruptionOptions.shouldResume.rawValue)
+        ])
+        XCTAssertEqual(movie.player.rate, 0)
+        XCTAssertEqual(session.nowPlaying[MPNowPlayingInfoPropertyPlaybackRate] as? Float, 0)
+        XCTAssertTrue(movie.player.currentItem === item)
+    }
+
     func testNativeQueueRetainsLookaheadAndRejectsDuplicateCompletions() async throws {
         let client = try client(); defer { client.close() }
         let session = AudioPlaybackSession(usesSystemAudio: false)
