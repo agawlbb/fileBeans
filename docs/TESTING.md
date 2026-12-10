@@ -1,22 +1,25 @@
-## Cast connection follow-up — December10, 2026
+## Cast receiver startup policy — December10 UTC, 2026
 
-Latest owner evidence: build71 discovers TVs and other Cast devices, launches
-an icon on a selected TV, then fails to connect within about a minute. This
-supersedes the earlier partial-discovery report. No network/device questions.
+Owner confirms build71 discovers TVs/other devices, launches an icon, then fails
+to establish a session. Live receiver script-src blocked ajax.googleapis.com,
+where Google CAF dynamically loads its player. Source620ffcc adds exactly that
+script host; the actual-handler regression passes with Go race detection and all13
+receiver tests pass. The2GiB disk-bounded/2GiB no-swap test container/scratch are gone.
 
-Prepared72 source917c12a keeps toolbar diagnostics available, retains redacted
-SDK error chains, uses explicit active chooser scans and separates connection
-timeouts from media/Stop deadlines. Source108Swift/plist/isolation checks pass.
-Native48455532061 attempt1 passes Cast callback selectors, all6 discovery/log/
-deadline tests and all11UI tests. An existing HEVC playback seek test fails its
-10-second expectation twice; the full job is rerunning unchanged. No72 upload yet.
+Authorized infrastructure fba942a applies the policy at the web proxy for just
+the three companion receiver assets. Isolated128MiB/no-swap/oneCPU/PIDs64 Caddy
+validation and graceful reload pass. All16 containers' IDs/start times/restarts/
+states match. Public assets200/exact source bytes/MIME/no-store/single corrected
+CSP, and unauthenticated capabilities401, pass. No API restart or new app release.
+Physical connection success still requires a build71 retry.
 
-Live receiver policy blocks the ajax.googleapis.com player script dynamically
-requested by the current CAF SDK. Prepared server correction allows exactly that
-script host; focused handler regression passes with Go race detection; all13 receiver tests pass.
-The2GiB disk-bounded/2GiB no-swap test container and scratch filesystem were removed. This is a
-confirmed policy mismatch, not yet proof of the physical session failure's sole
-cause. Server deployment requires separate authorization.
+Prepared diagnostic app source917c12a remains unreleased. Native48455532061
+attempt1 passed Cast callback selectors, all6 discovery/log/deadline tests and
+all11UI tests, but existing HEVC playback seek timed out twice. Full rerun was
+cancelled when the server-only correction removed the need for a release now.
+No72 upload/tag/delivery; all6 task runs have0 remaining artifacts. Future app
+release requires fresh explicit authorization and passing native validation.
+No new app build is needed to use the live receiver correction on71.
 
 ## Cast discovery diagnostics — December9, 2026
 

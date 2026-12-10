@@ -647,6 +647,10 @@ receiver and TestFlight 71. Google Cast SDK 4.8.6 is pinned in `project.yml` usi
 The app imports the GoogleCast binary module and explicitly links its framework
 for app/test consumers sharing the Swift package. The static product requires
 additional linker flags and resource integration.
+The receiver script policy must permit both https://www.gstatic.com (CAF) and
+https://ajax.googleapis.com (CAF's dynamically loaded Shaka player). The deployed
+VPS proxy applies this correction to receiver assets; build71 needs no app update
+to use it. Physical session success still needs owner acceptance.
 The receiver and media must share an HTTPS origin; external base paths such as
 `/companion/` are supported. A phone-only VPN route or phone-pinned self-signed
 certificate does not give a Chromecast equivalent access. Test the actual
