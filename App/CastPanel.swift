@@ -16,6 +16,7 @@ struct CastSessionAccess: View {
 struct CastPanel: View {
     @ObservedObject private var casting = CastCoordinator.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var diagnosticsCopied = false
     @State private var seeking = false
     @State private var position = 0.0
     @State private var volume = 1.0
@@ -29,12 +30,22 @@ struct CastPanel: View {
                     if !casting.status.isEmpty { Text(casting.status) }
                     if casting.busy { ProgressView() }
                     if let error = casting.error { Text(error).foregroundStyle(.red) }
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("--folder-viewer-cast-test") {
+                        Text(casting.discoveryProbe).accessibilityIdentifier("Cast Discovery Probe")
+                    }
+                    #endif
                     if !casting.connected {
                         if casting.configured {
                             ForEach(casting.devices, id:\.uniqueID) { device in
                                 Button(device.friendlyName ?? "Chromecast") { casting.connect(device) }
                             }
-                            if casting.devices.isEmpty { Text("No devices found").foregroundStyle(.secondary) }
+                            if casting.devices.isEmpty {
+                                Text("No devices found").foregroundStyle(.secondary)
+                                Button(diagnosticsCopied ? "Copied" : "Copy Diagnostics") {
+                                    casting.copyDiscoveryDiagnostics(); diagnosticsCopied = true
+                                }
+                            }
                         } else { Text("Casting is not configured.") }
                     } else {
                         if !casting.currentName.isEmpty { Text(casting.currentName).lineLimit(2) }

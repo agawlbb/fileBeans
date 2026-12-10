@@ -79,9 +79,41 @@ final class FolderViewerGestureTests: XCTestCase {
             let picker = app.navigationBars["Casting"]
             XCTAssertTrue(picker.waitForExistence(timeout: 15), "Cast SDK startup must leave the picker open", file: file, line: line)
             XCTAssertEqual(app.state, .runningForeground, file: file, line: line)
+            assertDiscoveryActive(app, file: file, line: line)
             picker.buttons["Done"].tap()
             XCTAssertTrue(castButton.waitForExistence(timeout: 5), file: file, line: line)
         }
+    }
+
+    func testCastDiscoveryResumesWithVisiblePicker() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--folder-viewer-gesture-test", "--folder-viewer-cast-test"]
+        app.launch()
+        app.buttons["Open Viewer"].tap()
+        app.buttons["Cast"].tap()
+        let permission = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
+        if permission.waitForExistence(timeout: 2) { permission.tap() }
+        XCTAssertTrue(app.navigationBars["Casting"].waitForExistence(timeout: 15))
+        assertDiscoveryActive(app)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.navigationBars["Casting"].waitForExistence(timeout: 10))
+        assertDiscoveryActive(app)
+        let copy = app.buttons["Copy Diagnostics"]
+        XCTAssertTrue(copy.exists)
+        copy.tap()
+        XCTAssertTrue(app.buttons["Copied"].exists)
+        app.navigationBars["Casting"].buttons["Done"].tap()
+    }
+
+    private func assertDiscoveryActive(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let probe = app.staticTexts["Cast Discovery Probe"]
+        XCTAssertTrue(probe.waitForExistence(timeout: 10), file: file, line: line)
+        let scanning = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            probe.label.contains("active=true")
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [scanning], timeout: 15), .completed,
+                       "SDK discovery must be active while choosing a device: \(probe.label)", file: file, line: line)
     }
 
     private func playbackValue(_ key: String, probe: XCUIElement) -> String? {

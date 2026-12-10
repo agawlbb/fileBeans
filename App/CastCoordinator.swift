@@ -48,7 +48,12 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     private var pendingStop: String?
     private var deadline: Task<Void, Never>?
     private var slideTask: Task<Void, Never>?
+    #if DEBUG
+    @Published private(set) var discoveryProbe = ""
+    #endif
     private var pickerOpen = false
+    private let discoveryLog = CastDiscoveryLog()
+    private var previousLoggerFilter: GCKLoggerFilter?
     private var loadedForEpoch = false
     var visible: Bool { connected || busy || !status.isEmpty }
     var configured: Bool { Self.receiverID != nil }
@@ -68,6 +73,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     }
     func openPicker() {
         guard configured else { error = "Casting is not configured."; return }
+        beginDiscoveryLogging(reset: true)
         if context == nil {
             let options = GCKCastOptions(discoveryCriteria: GCKDiscoveryCriteria(applicationID: Self.receiverID!))
             options.disableDiscoveryAutostart = true
@@ -81,25 +87,92 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
             context?.sessionManager.add(self)
             context?.discoveryManager.add(self)
             observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.closePicker(); self?.stopSlideshow() }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    // Keep the visible picker's intent so foregrounding can resume.
+                    self.context?.discoveryManager.stopDiscovery()
+                    self.discoveryLog.event("background: scanning stopped")
+                    self.endDiscoveryLogging()
+                    self.stopSlideshow()
+                }
             })
             observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { if self?.pickerOpen != true { self?.context?.discoveryManager.stopDiscovery() } }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if self.pickerOpen && !self.connected {
+                        self.beginDiscoveryLogging(reset: false)
+                        self.context?.discoveryManager.startDiscovery()
+                        self.refreshDevices()
+                        self.recordDiscoveryState("foreground")
+                    } else { self.context?.discoveryManager.stopDiscovery() }
+                }
             })
         }
         pickerOpen = true
-        if !connected { context?.discoveryManager.startDiscovery(); refreshDevices() }
+        if !connected {
+            context?.discoveryManager.startDiscovery(); refreshDevices()
+            recordDiscoveryState("picker opened")
+        } else { endDiscoveryLogging(clear: true) }
     }
-    func closePicker() { pickerOpen = false; context?.discoveryManager.stopDiscovery() }
+    func closePicker() {
+        pickerOpen = false; context?.discoveryManager.stopDiscovery()
+        endDiscoveryLogging(clear: true)
+    }
+    private func beginDiscoveryLogging(reset: Bool) {
+        guard !connected else { return }
+        discoveryLog.begin(reset: reset)
+        let logger = GCKLogger.sharedInstance()
+        if previousLoggerFilter == nil { previousLoggerFilter = logger.filter }
+        let filter = GCKLoggerFilter()
+        filter.setLoggingLevel(.verbose, forClasses: [
+            "GCK*Discovery*", "GCK*Scanner*", "GCK*DeviceProvider*", "GCK*NetworkMonitor*"
+        ])
+        logger.filter = filter
+        logger.delegate = discoveryLog
+    }
+    private func endDiscoveryLogging(clear: Bool = false) {
+        discoveryLog.end(clear: clear)
+        guard context != nil else { return }
+        let logger = GCKLogger.sharedInstance()
+        logger.delegate = nil
+        if let previousLoggerFilter { logger.filter = previousLoggerFilter }
+        previousLoggerFilter = nil
+    }
+    private func recordDiscoveryState(_ event: String) {
+        guard let manager = context?.discoveryManager else { return }
+        let snapshot = "\(event): active=\(manager.discoveryActive) state=\(manager.discoveryState.rawValue) SDK devices=\(manager.deviceCount) listed=\(devices.count)"
+        discoveryLog.event(snapshot)
+        #if DEBUG
+        discoveryProbe = snapshot
+        #endif
+    }
+    func copyDiscoveryDiagnostics() {
+        recordDiscoveryState("snapshot")
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+        let services = Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String] ?? []
+        let report = [
+            "fileBeans build \(build); iOS \(UIDevice.current.systemVersion)",
+            "receiver=\(Self.receiverID ?? "missing") Bonjour=\(services.joined(separator: ","))",
+            "picker=\(pickerOpen) appState=\(UIApplication.shared.applicationState.rawValue)",
+            discoveryLog.report()
+        ].joined(separator: "\n")
+        UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: report]],
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
+    }
     func refreshDevices() {
         guard let discovery = context?.discoveryManager else { return }
         devices = (0..<discovery.deviceCount).map { discovery.device(at: $0) }
+    }
+    func didUpdateDeviceList() { refreshDevices(); recordDiscoveryState("list updated") }
+    func didHaveDiscoveredDeviceWhenStartingDiscovery() { refreshDevices() }
+    func didStartDiscovery(forDeviceCategory category: String) {
+        refreshDevices(); recordDiscoveryState("SDK discovery started")
     }
     func didInsert(_ device: GCKDevice, at index: UInt) { refreshDevices() }
     func didRemove(_ device: GCKDevice, at index: UInt) { refreshDevices() }
     func didUpdate(_ device: GCKDevice, at index: UInt) { refreshDevices() }
     func connect(_ device: GCKDevice) {
-        guard !busy else { return }; lastDevice = device; busy = true; status = "Connecting…"; error = nil
+        guard !busy else { return }; endDiscoveryLogging(); lastDevice = device; busy = true; status = "Connecting…"; error = nil
         if context?.sessionManager.startSession(with: device) != true { busy = false; error = "Unable to connect."; return }
         deadline?.cancel()
         deadline = Task { @MainActor in

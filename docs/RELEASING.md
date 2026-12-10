@@ -1,3 +1,24 @@
+## Cast discovery investigation — release71 preparation
+
+User explicitly authorized this app release December9, 2026. Future app releases
+and deployments require fresh explicit authorization. No server deployment is
+authorized or needed for this app-only change.
+
+Receiver5B0E6624 is now published according to the owner. Build70 still finds no
+devices even after closing/reopening; Paramount+, Disney+, Prime Video and
+Spotify work. Root cause of the fresh-scan failure remains unconfirmed.
+
+Prepared: visible-picker discovery resumes after foregrounding, aggregate SDK
+list updates refresh the picker, and temporary bounded discovery-only diagnostics
+can be copied from the empty picker. Capture stops in background/on connect and
+clears on close. No persistent logs, automatic uploads, extra network probes,
+polling or idle timer. Explicit privacy/Stop behavior, receiver ID, SDK version,
+protected casting and existing network declarations stay unchanged.
+
+Native unit/UI validation and signed71 package/upload remain pending. Delivery
+must be described as a diagnostic release until actual phone evidence identifies
+or verifies correction of the discovery failure. See docs/TESTING.md.
+
 ## Protected casting and app launch URI — December 9, 2026
 
 Implementation source d969ca09867d0d0b603dcc05ee50fb4c47f3cafc adds protected

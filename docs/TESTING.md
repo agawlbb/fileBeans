@@ -1,3 +1,28 @@
+## Cast discovery diagnostics — December 9, 2026
+
+Build70 user acceptance fails: the published receiver and app update still show
+no devices, including after closing/reopening the picker. User reports
+Paramount+, Disney+, Prime Video and Spotify find devices. This is an unresolved
+fresh-scan failure; prior UI tests established picker startup, not real LAN
+device discovery. No cause is assigned from static inspection alone.
+
+The next app change preserves picker intent across background/foreground and
+resumes discovery only while the visible picker is choosing a device. SDK list
+update/start/cached-device notifications refresh the custom list. Scoped SDK
+discovery diagnostics capture128 lines of at most512 characters in memory;
+URLs, bearer values and IPs are redacted. Closing clears capture, background and
+connection detach it, and idle operation adds no timer/request. Copy Diagnostics
+on an empty picker copies SDK active/state/raw device count/list count, app/build/
+iOS/receiver/Bonjour configuration and the bounded log locally for five minutes.
+No disk logging, automatic report upload or additional discovery probe is added.
+
+Buffer tests cover idle suppression, resume/clear, limits and redaction. Actual
+SDK UI tests now assert discoveryActive after first/repeated picker opens, and
+add foreground/resume plus copy-action coverage. These cannot establish
+physical Chromecast visibility on the user's LAN. Source/plist/isolation checks
+pass; native validation and explicitly authorized release71 are pending.
+No server deployment is needed.
+
 ## Protected casting and launch URI — December 9, 2026
 
 Receiver tests: 13 pass, including protected-only activity, unchanged privacy

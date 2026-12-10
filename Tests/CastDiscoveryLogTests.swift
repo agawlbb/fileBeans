@@ -1,0 +1,36 @@
+import XCTest
+@testable import myFiles
+
+final class CastDiscoveryLogTests: XCTestCase {
+    func testIdleAndStoppedCaptureIgnoreEvents() {
+        let log = CastDiscoveryLogBuffer()
+        log.append("before")
+        XCTAssertEqual(log.report(), "")
+        log.begin(reset: true); log.append("active")
+        log.end(); log.append("background")
+        XCTAssertEqual(log.report(), "active")
+        log.begin(reset: false); log.append("resumed")
+        XCTAssertEqual(log.report(), "active\nresumed")
+        log.end(clear: true)
+        XCTAssertEqual(log.report(), "")
+    }
+    func testCapacityAndEntrySizeStayBounded() {
+        let log = CastDiscoveryLogBuffer(); log.begin(reset: true)
+        for index in 0..<1000 { log.append("\(index):" + String(repeating: "x", count: 5000)) }
+        let entries = log.report().split(separator: "\n")
+        XCTAssertEqual(entries.count, CastDiscoveryLogBuffer.lineLimit)
+        XCTAssertTrue(entries.allSatisfy { $0.count <= CastDiscoveryLogBuffer.characterLimit })
+        XCTAssertTrue(entries.last?.hasPrefix("999:") == true)
+        log.begin(reset: true)
+        XCTAssertEqual(log.report(), "")
+    }
+    func testURLsCredentialsAndAddressesAreRedacted() {
+        let log = CastDiscoveryLogBuffer(); log.begin(reset: true)
+        log.append("connect https://server/cast/media/private/token Bearer secret 192.168.1.8 fe80::1234 error=-65570")
+        let report = log.report()
+        for secret in ["https://server", "private", "token", "secret", "192.168.1.8", "fe80::1234"] {
+            XCTAssertFalse(report.contains(secret))
+        }
+        XCTAssertTrue(report.contains("error=-65570"))
+    }
+}
