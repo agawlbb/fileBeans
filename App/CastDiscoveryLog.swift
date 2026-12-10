@@ -45,7 +45,7 @@ final class CastDiscoveryLogBuffer: @unchecked Sendable {
             #"(?i)https?://[^\s<>"']+"#,
             #"(?i)Bearer\s+[^\s,;]+"#,
             #"\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"#,
-            #"(?i)\b(?:[0-9a-f]{1,4}:){2,}[0-9a-f:]*\b"#
+            #"(?i)(?<![\w:])(?:[0-9a-f]{0,4}:){2,}[0-9a-f:]*(?:%[0-9a-z]+)?(?![\w:])"#
         ] {
             safe = safe.replacingOccurrences(of: pattern, with: "[redacted]", options: .regularExpression)
         }

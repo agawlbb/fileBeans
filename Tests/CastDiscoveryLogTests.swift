@@ -26,9 +26,9 @@ final class CastDiscoveryLogTests: XCTestCase {
     }
     func testURLsCredentialsAndAddressesAreRedacted() {
         let log = CastDiscoveryLogBuffer(); log.begin(reset: true)
-        log.append("connect https://server/cast/media/private/token Bearer secret 192.168.1.8 fe80::1234 error=-65570")
+        log.append("connect https://server/cast/media/private/token Bearer secret 192.168.1.8 fe80::1234%en0 2001:db8::1 error=-65570")
         let report = log.report()
-        for secret in ["https://server", "private", "token", "secret", "192.168.1.8", "fe80::1234"] {
+        for secret in ["https://server", "private", "token", "secret", "192.168.1.8", "fe80::1234", "2001:db8::1", "%en0"] {
             XCTAssertFalse(report.contains(secret))
         }
         XCTAssertTrue(report.contains("error=-65570"))
