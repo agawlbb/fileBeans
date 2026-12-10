@@ -193,14 +193,18 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         selectedDeviceModel = CastDiscoveryLogBuffer.redacted(device.modelName ?? "unknown")
         let attempt = connectionAttempt.begin()
         discoveryLog.event("connection requested; model=\(selectedDeviceModel)")
-        stopDiscovery(); endDiscoveryLogging()
-        guard context?.sessionManager.startSession(with: device) == true else {
+        endDiscoveryLogging()
+        let accepted = context?.sessionManager.startSession(with: device) == true
+        // Preserve a synchronous SDK result, including a specific failure,
+        // before interpreting the request's Boolean return value.
+        guard connectionAttempt.isCurrent(attempt) else { return }
+        guard accepted else {
             connectionFailed(NSError(domain: "fileBeans.Cast", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "The SDK rejected the connection request."]), stage: "start rejected")
             return
         }
-        // A synchronous SDK callback may already have finished this attempt.
-        guard connectionAttempt.isCurrent(attempt) else { return }
+        // Let the SDK accept the discovered device before stopping its scan.
+        stopDiscovery()
         deadline?.cancel()
         deadline = Task { @MainActor in
             try? await Task.sleep(for:.seconds(20))
