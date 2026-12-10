@@ -190,7 +190,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didResumeSession session: GCKSession) {
         // Reattach controls without sending LOAD or restoring old media.
-        attach(session); context?.discoveryManager.stopDiscovery()
+        attach(session); closePicker()
         if clearingAfterConnect { clearingAfterConnect = false; stop() }
     }
     private func attach(_ session: GCKSession) {
