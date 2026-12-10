@@ -1,3 +1,24 @@
+## Browser timer binding and video acknowledgment — receiver deployed
+
+Owner's build71 now connects, then video loading times out and clears. Actual
+Google CAF/browser reproduces Illegal invocation in PrivacyDeadline.arm before
+manager.load, caused by calling native browser timers as class-instance methods.
+Sourcef00a6b2 wraps default scheduling/cancellation globally for both deadline and
+protected activity classes. Browser-contract regression fails before correction;
+all15 receiver tests pass after. Native browser timers arm/disarm both classes.
+
+Actual CAF synthetic video probe now calls/resolves manager.load and captures
+loaded with matching requestId; player visible/privacy overlay hidden. Before
+the fix no load call/loaded event occurred. This uses an intercepted synthetic
+fixture and captured custom-message transport, not a real TV/native IPC service.
+No physical playback, file-specific codec or sender acceptance claimed.
+No owner media/credentials used, no extra idle work or timer-duration change.
+
+Atomic live module replacement/public exact-hash/CSP/no-store/assets200/
+anonymous capabilities401 pass. All16 containers unchanged; no service restart
+or app release. Browser512MiB disk/1GiB no-swap scratch/profile/cache/container
+and VPS .receiver.mjs.tmp removed. Build71 can retry without an app update.
+
 ## Actual CAF startup regression — receiver deployed
 
 The owner confirms the script-host correction left build71 behavior unchanged.

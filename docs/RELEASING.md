@@ -1,3 +1,42 @@
+## Receiver media timer binding — deployed during authorized rollout
+
+Owner confirms build71 now connects and exposes Cast Current File, then video
+load spins until Playback not confirmed / TV cleared. This is progress past
+startup; the cleanup acknowledgment returns. User identified the media as video.
+No new app release. This feedback steered the still-active Deploy operation.
+
+Actual Google CAF plus a synthetic video in bounded Chromium reproduces
+TypeError: Illegal invocation in PrivacyDeadline.arm before manager.load().
+The constructors stored native setTimeout/clearTimeout on class instances, then
+invoked them as methods with the class instance as receiver. Browser timer APIs
+reject that receiver. Sourcef00a6b2 wraps default calls in arrow functions so
+native timer invocation stays global. Both PrivacyDeadline and ProtectedActivity
+are corrected; injected test schedulers still work and timer durations/ownership/
+idle behavior are unchanged.
+
+The regression models browser receiver restrictions: it fails before correction
+and all15 receiver tests pass after. Actual browser default-timer checks verify
+privacy arm, playing disarm, protected activity arm and stop. Actual Google CAF
+then calls/resolves manager.load() for the synthetic8-second video, exposes the
+player and emits loaded with the expected requestId, which was absent before.
+Outgoing custom messages are captured before transport; the desktop has no Cast
+IPC service. No physical TV playback/codec acceptance is claimed from that probe.
+No owner file, grant, credential or protected data was used.
+
+Applied as the next iteration of the currently authorized receiver deployment,
+without carrying app-release authorization forward. Atomic script replacement
+requires no Caddy reload/API restart. Current operational module at
+/opt/vps/caddy/conf/filebeans-cast/receiver.mjs SHA256
+9a3a9f0df24f711a8115123cf9c7a43df23ada7f8bd106e5f9fa6fba544e0b31.
+Caddy config remains4e868054eb1911a8c93bcdf288e6d618850abed01ba9e482e3949636a47d7f94.
+All16 container IDs/start times/restarts/states unchanged; public3assets200/
+exact bytes/no-store/correct policy and anonymous capabilities401 pass.
+Temporary module and bounded /tmp/filebeans-cast-video.* browser profile/cache/
+backing/container removed. Live script remains for its configured serving role.
+Source pushed; owner build71 video retry remains physical acceptance.
+Separate unreleased diagnostic app changes still need fresh explicit release
+authorization and passing native validation. No server deployment remains pending.
+
 ## Receiver startup crash — correction deployed and verified
 
 Owner retries build71 after the script-host policy deployment: same TV icon/
