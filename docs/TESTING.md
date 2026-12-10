@@ -1,27 +1,26 @@
-## Cast discovery diagnostics — December 9, 2026
+## Cast discovery diagnostics — December9, 2026
 
-Build70 user acceptance fails: the published receiver and app update still show
-no devices, including after closing/reopening the picker. User reports
-Paramount+, Disney+, Prime Video and Spotify find devices. This is an unresolved
-fresh-scan failure; prior UI tests established picker startup, not real LAN
-device discovery. No cause is assigned from static inspection alone.
+Owner reports build70 still finds no devices with receiver5B0E6624 published,
+including after picker reopening. Owner confirms a Google Chromecast and
+establishes that Cast works correctly outside fileBeans; no more network/device/
+comparison-app questions. Fresh-scan root cause remains unconfirmed.
 
-The next app change preserves picker intent across background/foreground and
-resumes discovery only while the visible picker is choosing a device. SDK list
-update/start/cached-device notifications refresh the custom list. Scoped SDK
-discovery diagnostics capture128 lines of at most512 characters in memory;
-URLs, bearer values and IPs are redacted. Closing clears capture, background and
-connection detach it, and idle operation adds no timer/request. Copy Diagnostics
-on an empty picker copies SDK active/state/raw device count/list count, app/build/
-iOS/receiver/Bonjour configuration and the bounded log locally for five minutes.
-No disk logging, automatic report upload or additional discovery probe is added.
+Final source6e86877/tag testflight/0.1.0-71: native48444585576 passes220 unit/11UI,
+all first attempts, no retries/failures. New tests cover idle/stopped diagnostic
+suppression, resume/clear, capacity, URL/bearer/IPv4/compressed IPv6 redaction,
+actual SDK discoveryActive on first/repeated music/video/photo picker opens and
+after foregrounding, plus Copy Diagnostics. Existing lazy-context startup,
+image preservation/crops, player, gesture and URI tests pass.
+Native assertions establish SDK state on the simulator, not discovery of actual
+Chromecasts on the owner's LAN. Build71 phone evidence remains necessary.
 
-Buffer tests cover idle suppression, resume/clear, limits and redaction. Actual
-SDK UI tests now assert discoveryActive after first/repeated picker opens, and
-add foreground/resume plus copy-action coverage. These cannot establish
-physical Chromecast visibility on the user's LAN. Source/plist/isolation checks
-pass; native validation and explicitly authorized release71 are pending.
-No server deployment is needed.
+Signed48444590411/retained upload48449163489 pass on standard xcode-27. Bounded
+in-memory inspection confirms correct receiver/Bonjour/Local Network declarations,
+schemes, direct SDK dylib/resources and three distribution profiles. Apple build
+f7b5d658-9aa5-493e-949d-5a2539828296 VALID/IN_BETA_TESTING, existing Joe group
+membership and auto-notify verified. All seven task runs retain zero artifacts;
+no local IPA/results/staging. Server unchanged/no deployment needed.
+See docs/RELEASING.md for the exact package and phone report instructions.
 
 ## Protected casting and launch URI — December 9, 2026
 

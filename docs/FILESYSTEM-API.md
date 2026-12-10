@@ -642,7 +642,7 @@ Register a Custom Web Receiver pointing to the deployed HTTPS
 `/cast/receiver/index.html` under the server external base path. Configure its
 8-character application ID as `CAST_RECEIVER_APP_ID` in the app build settings
 (or `Config/Local.xcconfig`). The tracked application ID is 5B0E6624, configured for the deployed VPS
-receiver and TestFlight 70. Google Cast SDK 4.8.6 is pinned in `project.yml` using its
+receiver and TestFlight 71. Google Cast SDK 4.8.6 is pinned in `project.yml` using its
 `GoogleCastDynamic` product, which packages the framework and its resources.
 The app imports the GoogleCast binary module and explicitly links its framework
 for app/test consumers sharing the Swift package. The static product requires
@@ -694,3 +694,17 @@ request uses the existing benign-icon clearing flow; there is no instant lock pu
 
 The iOS sender registers `filebeans://` as a launch-only URI. It supplies no cast,
 file selection, unlocking or automatic resumption command.
+
+### Discovery diagnostics
+
+Build71 adds Copy Diagnostics to an empty Casting picker. After opening the
+picker and waiting about ten seconds, copy/paste its report into the support
+conversation if no devices appear. The report records SDK discovery state and
+counts, app/build/iOS/receiver/Bonjour configuration, and a bounded temporary
+discovery log with URLs, bearer values and IP addresses redacted. Capture is
+memory-only while choosing a device; backgrounding/connecting/resuming detaches
+it and closing clears it. Clipboard is local-only and expires after five minutes.
+No automatic upload, persistent log, extra scan/probe or polling is added.
+The owner establishes Google Cast works outside fileBeans; investigate the app
+without repeating network/device/comparison-app questions. Simulator SDK-state
+checks passed; actual device discovery on the phone is still unconfirmed.

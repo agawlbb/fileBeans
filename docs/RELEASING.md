@@ -1,23 +1,60 @@
-## Cast discovery investigation — release71 preparation
+## Cast discovery diagnostics — TestFlight71 delivered December9, 2026
 
-User explicitly authorized this app release December9, 2026. Future app releases
-and deployments require fresh explicit authorization. No server deployment is
-authorized or needed for this app-only change.
+The explicitly authorized app release is delivered and verified:0.1.0(71),
+source6e86877dd7660aa87b07032786a2d908018ae6e7, tag testflight/0.1.0-71.
+Future app releases and deployments require fresh explicit authorization.
+No server deployment was performed or needed.
 
-Receiver5B0E6624 is now published according to the owner. Build70 still finds no
-devices even after closing/reopening; Paramount+, Disney+, Prime Video and
-Spotify work. Root cause of the fresh-scan failure remains unconfirmed.
+This is a diagnostic release for build70 finding no devices after receiver
+publication, including after closing/reopening the picker. Owner confirms a
+Google Chromecast and establishes that Google Cast works correctly outside
+fileBeans. Do not repeat network/device/comparison-app questions. Root cause of
+the fresh-scan failure remains unconfirmed; physical discovery success is not
+claimed from simulator tests.
 
-Prepared: visible-picker discovery resumes after foregrounding, aggregate SDK
-list updates refresh the picker, and temporary bounded discovery-only diagnostics
-can be copied from the empty picker. Capture stops in background/on connect and
-clears on close. No persistent logs, automatic uploads, extra network probes,
-polling or idle timer. Explicit privacy/Stop behavior, receiver ID, SDK version,
-protected casting and existing network declarations stay unchanged.
+The app now preserves visible-picker intent across background/foreground,
+handles aggregate and cached SDK device-list updates, and stops capture when
+connecting or resuming an existing session. An empty picker has Copy Diagnostics.
+While choosing a device, temporary discovery-only capture retains128 lines of
+at most512 characters; URLs/bearer values/IPv4/IPv6 addresses are redacted.
+Closing clears it; background, connection and session resume detach it. Nothing
+is logged to disk or uploaded automatically; no timer or extra network probe.
+The copied report includes actual SDK active/state/raw count/listed count and
+app/build/iOS/receiver/Bonjour declarations. Clipboard is local-only, expires
+after five minutes. After installing71, open Casting, wait about ten seconds,
+then Copy Diagnostics and paste the report into the support conversation if
+the device list remains empty.
 
-Native unit/UI validation and signed71 package/upload remain pending. Delivery
-must be described as a diagnostic release until actual phone evidence identifies
-or verifies correction of the discovery failure. See docs/TESTING.md.
+[Native48444585576](https://github.com/agawlbb/fileBeans/actions/runs/48444585576)
+passes220 unit/11UI tests, all first attempts, no retries/failures. Actual SDK
+discovery-active checks pass on first/repeated music/video/photo picker opens
+and foreground/resume, along with copy action. Buffer limits, idle/stopped
+suppression, resume/clear and URL/bearer/IPv4/compressed IPv6 redaction pass.
+Creating the coordinator still leaves the Cast context uninitialized.
+Swift107-file/plist/isolation source checks pass.
+
+[Signed48444590411](https://github.com/agawlbb/fileBeans/actions/runs/48444590411)
+and retained [upload48449163489](https://github.com/agawlbb/fileBeans/actions/runs/48449163489)
+pass on standard xcode-27, including exact IPA identity/checksum and credential
+cleanup. Bounded512MiB in-memory inspection verifies three distribution profiles/
+identities, both Bonjour service names, Local Network declarations, existing
+OAuth/filebeans schemes, receiver5B0E6624, direct GoogleCast dylib load and resources.
+IPA8257095 bytes, SHA256
+be268519c408290dff9dfcf2d8f1640df9e3636d6274ddd3fab3c6291602cf72.
+ZIP SHA2563e4a6728d98e774513845b760fc4e278075d43922869a7bdb8a91809f3e375d8.
+
+Apple f7b5d658-9aa5-493e-949d-5a2539828296 independently VALID/not expired/
+IN_BETA_TESTING, encryption false, auto-notify true; existing Joe group contains71.
+No public submission or tester invitations.
+
+Earlier b5f7fb8/17e2ead candidates were superseded before upload for compressed
+IPv6 redaction and capture cleanup on resumed sessions. Their two validations
+were cancelled. Delivered signed16353489184 and reviewed result16354569087 are
+deleted, as are superseded signed/results artifacts. All seven task runs have
+zero artifacts. No local IPA, result bundle or staging was saved; inspection
+container removed, permanent credentials preserved. No server deployment or
+additional app build is pending for this release. Real-device discovery remains
+the open investigation, with app-side evidence now available from the owner.
 
 ## Protected casting and app launch URI — December 9, 2026
 
