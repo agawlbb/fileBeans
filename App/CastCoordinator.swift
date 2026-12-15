@@ -501,7 +501,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         do { _ = try await client.request("cast/sessions/" + id, method: "DELETE") }
         catch {
             revocationFailed = true
-            error = "Playback access revocation unconfirmed."
+            self.error = "Playback access revocation unconfirmed."
             if !grants.contains(where: { $0.0.id == connection.id && $0.1 == id }) { grants.append((connection, id)) }
         }
     }
