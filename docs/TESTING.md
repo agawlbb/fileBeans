@@ -1,38 +1,40 @@
-## Cast file clearing and photo zoom — pending delivery/native validation
+## Cast file clearing and photo zoom — native validation passed
 
-Local source checks pass: Swift syntax parsing (110 files), Python/plist/asset
-and project/workflow checks, app/extension credential isolation and git diff
-whitespace checks. These do not compile Swift or run XCTest. No build/release or
-server deployment was performed; installed TestFlight72 is unchanged. The updated
-receiver also needs explicit deployment authorization. All20 receiver Node tests
-pass, including retained-session completion/closure, a fresh explicit LOAD after
-clearing, legacy clear-and-exit, concurrent Stop, stale photo/video callbacks and
-icon decode failure. These are synthetic CAF transport tests, not physical TVs.
+App source771b4b5685cb29f71879d0fb958e7c99e097707a, tag testflight/0.1.0-73.
+Native [49523116973 attempt2](https://github.com/agawlbb/fileBeans/actions/runs/49523116973/attempts/2)
+is green:234 unit +11UI,245 unique cases and245 executions, no failures/errors or
+built-in retries. This includes all11 CastPrivacyTests, all4 CastImageTests,
+optional SDK callbacks, lazy SDK startup, discovery/foreground, local pause and
+the existing background-audio/HEVC playback checks.
 
-Prepared CastPrivacyTests exercise the real coordinator through an injected
-transport: immediate forgetting on Stop, a still-connected transport after
-confirmed clearing, repeated Stop, owning-photo closure versus controls/unrelated
-viewer closure, late/missing/stale load/clear acknowledgments and status, failed
-clear with generic Retry, an unconnected photo, an old viewer versus a new
-selection, video completion/closure retaining a cleared connection, explicit Stop
-during clearing, preserved active audio controls, and natural receiver clearing.
-CastImageTests add full containment/minimum and maximum zoom bounds for portrait
-and panorama in both fixed TV ratios, actual black-bar rendering, original-byte
-preservation and rendition bounds at all zoom extremes. Native tests are not run.
+The first attempt had2 unchanged playback cases fail both built-in attempts:
+BackgroundAudioTests.testNaturalCompletionKeepsTheSameNativePlayerAcrossSongs
+and MediaStreamTests.testNormalizedHEVCPlaybackAdvancesAndSeeks.236 unit
+executions had6 assertion failures (2 unexpected); all11UI and Cast/image cases
+passed. A fresh simulator on exactly the same source passed every case without
+retry. No timeout, runner, fixture, assertion or production playback change was
+made to obtain that result. Record the first failure honestly; its cause was not
+established. The earlier device build caught a catch-handler error-property
+shadow, corrected in771b4b5 before the successful signed archive.
 
-Next authorized app build: run the native suite on the existing standard runner.
-Physical acceptance: pinch out a portrait/panorama in16:9/4:3, then Stop and close;
-the folder must offer no old-photo access. Close an actively casting photo/video
-and confirm the TV icon/clear flow, removal of file access and retained Cast
-connection. Cast a fresh file without reconnecting. Let a video finish and verify
-the same icon/connection behavior. Explicit Stop must end that session. Close only
-Casting controls and verify the photo remains active. Close another viewer and
-background/foreground while casting; neither may be treated as photo closure.
-Test loss of connectivity during clearing: generic cleanup remains, with no old
-photo/name/recast action. Reopen a photo and explicitly select Cast to start again.
-Audio must retain remote controls after its viewer closes. Physical device and
-native UI acceptance remain pending. Photo zoom/selection cleanup from12fe64a
-remains included in the pending app build.
+All20 receiver Node regressions pass, covering icon-only retained sessions after
+completion/closure, fresh explicit LOAD, legacy clear/exit, concurrent Stop,
+stale photo/video callbacks and icon decode failure. Swift110/Python/plist/
+asset/project/workflow/isolation and diff checks pass. These local source checks
+do not themselves compile Swift. Receiver public3asset exact-byte/header checks,
+anonymous capabilities401 and test-module404 pass; all16 container states match
+during deployment. Signed49523123197 and exact retained upload49532487895 pass,
+including credential cleanup; see RELEASING.md for Apple delivery status.
+
+Physical acceptance remains manual: pinch out a portrait/panorama in16:9/4:3,
+then Stop and close; there must be no old-photo access in the folder. Closing an
+actively casting photo/video should show the TV icon, forget that file and retain
+the connection. Cast a fresh file without reconnecting. Video completion should
+do the same. Explicit Stop should end the session. Closing only Cast controls,
+an unrelated viewer, or backgrounding must not be treated as owning-viewer
+closure. Cleanup failure must retain generic controls without the old file/name/
+preview/recast action. Audio may continue after its viewer closes. These are
+synthetic native/CAF tests; no physical73 TV acceptance is claimed.
 
 ## Cast controls cleanup — build72 delivered
 

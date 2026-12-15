@@ -669,7 +669,7 @@ filename or playback position is written to persistent receiver storage.
 
 Stop Casting covers content with the icon before stopping/unloading media,
 revokes grants, acknowledges clearing after icon decoding and animation frames,
-then exits after two seconds. Pending receiver/app updates additionally support
+then exits after two seconds. TestFlight73 and the deployed receiver also support
 clearing just a file while retaining the icon and Cast session: the sender adds
 keepSession:true to clear and the receiver acknowledges sessionKept:true. Photo/
 video viewer closure requests this mode, and audio/video completion uses it
@@ -678,7 +678,7 @@ and cancel active timers; retained idle sessions have no selected file to resume
 CAF's [disableIdleTimeout option](https://developers.google.com/cast/docs/reference/web_receiver/cast.framework.CastReceiverOptions#disableIdleTimeout)
 keeps the icon receiver available between files without an app keepalive loop.
 Privacy timeout, standby/input loss and access failure still clear and exit.
-These updates are source-only until explicitly released/deployed.
+These updates are delivered in TestFlight73 and the deployed receiver.
 The app reports **TV cleared** only on receiver
 acknowledgment; missing acknowledgment produces **TV clearing unconfirmed** and
 Retry. This confirms receiver state, not the physical television panel. Power
@@ -717,10 +717,10 @@ file selection, unlocking or automatic resumption command.
 
 ### Sender controls
 
-Pending app build (after72): fixed16:9/4:3 photo frames allow zooming out to show
+TestFlight73: fixed16:9/4:3 photo frames allow zooming out to show
 the entire image with centered black bars. Reset remains fill; Fit is unchanged.
 Only the casting rendition changes. Stop immediately removes all media selection
-and preview state; confirmed clearing hides the folder's Casting control even
+and preview state; confirmed clearing hides the folder's Casting control
 even while the SDK remains connected. Cleanup failures show generic Stop/Retry
 controls without a filename, preview or recast action. Closing the owning photo
 or video viewer clears its file to the icon while keeping the session connected;
@@ -729,7 +729,7 @@ continue after its viewer closes. Video completion returns to the icon without
 ending the session. Explicit Stop Casting ends the session. A fresh Cast
 selection must come from an open viewer. Pending loads/slideshows are cancelled,
 late grants revoked and stale load acknowledgments ignored. No additional idle
-work is introduced. These source changes are not installed in TestFlight72.
+work is introduced. These changes are delivered in73;72 does not include them.
 
 The owner confirms video and audio casting work with build71 and the deployed
 receiver. TestFlight72 pauses local playback synchronously when either

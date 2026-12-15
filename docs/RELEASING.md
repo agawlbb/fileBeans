@@ -1,40 +1,63 @@
-## Cast file clearing and photo zoom — app build and receiver deployment pending
+## Cast file clearing and photo zoom — TestFlight0.1.0(73) and receiver delivered
 
-Implementation only; no app build, release or server deployment was requested
-for this task. TestFlight72 does not contain these changes. A future app build
-and release require a fresh explicit request. Receiver deployment also needs an
-explicit request; the running receiver has not changed.
+The owner explicitly requested this receiver deployment and one app release.
+Both are finished and verified. App source771b4b5685cb29f71879d0fb958e7c99e097707a,
+tag testflight/0.1.0-73. Receiver source4347ddb is identical in the release source.
+Future app releases and server deployments require fresh explicit requests.
 
-Fixed 16:9/4:3 frames can zoom out to contain the complete photo, centered with
-black bars, while retaining fill at zoom1, Reset, Fit and the existing rendition
-limits. Original image data is unchanged.
+Fixed16:9/4:3 frames allow zooming out to contain a whole photo with black bars.
+Reset remains fill; Fit, max zoom8,1280x720 bounds and saved originals are unchanged.
+Stop immediately forgets selected media, filename, photo/preview, crop settings
+and slideshow; pending preparation/callbacks are invalidated and late grants
+revoked. Confirmed clearing hides old-file access despite an SDK connection;
+unconfirmed cleanup retains generic controls without an old-file recast action.
 
-Stop immediately forgets the selection, source, filename, cached photo/preview,
-crop settings and slideshow, cancels preparation and invalidates load callbacks.
-Late grant responses are revoked instead of loaded. Confirmed clearing removes
-the folder's Casting button even if the SDK connection still exists. Unconfirmed
-clearing/revocation retains generic cleanup controls without a file or recast
-action. A fresh selection must come from an open viewer.
+Closing the owning photo OR video clears that file to the icon and retains the
+Cast session. Audio/video completion likewise returns to the icon. Closing only
+controls, backgrounding and unrelated viewers do not clear an owned file. Audio
+can continue after its viewer closes. Explicit Stop Casting still ends the
+session. Privacy timeout/standby/input loss/access failure retain clear-and-exit.
+Optional keepSession/sessionKept messages confirm retention before the app keeps
+its channel; resume never restores cleared media. CAF idle auto-exit is disabled
+for the icon. No app polling/keepalive/idle timer is added.
 
-Closing the owning photo or video viewer clears that file to the icon while
-keeping the Cast session connected. Audio/video completion also clears to the
-icon without exiting. Actual presentation dismissal is tracked separately from
-sheet closure and backgrounding; unrelated viewers do not stop the cast. Closing
-an audio viewer retains active remote playback. Explicit Stop Casting still ends
-the session. Privacy timeout, standby/input loss and protected-access failure
-retain their existing clear-and-exit behavior. No polling or idle timers added.
+Native [49523116973 attempt2](https://github.com/agawlbb/fileBeans/actions/runs/49523116973/attempts/2)
+is GREEN:234 unit+11UI,245 unique cases/executions, no errors/failures/retries.
+All11 lifecycle/all4 image cases pass. First attempt had2 unchanged playback
+cases fail twice (natural audio advancement and normalized HEVC seek); these
+did not reproduce on a fresh simulator with identical source. No timeout,
+runner, assertion, fixture or playback source was changed. Initial signed
+49522335216 caught error-property shadowing;771b4b5 qualifies self.error.
+The superseded queued native49522330634 was cancelled before execution.
+All20 receiver regressions and Swift110/config/isolation/diff checks pass.
+Physical73 TV acceptance remains manual; see TESTING.md.
 
-The optional clear message flag keepSession and acknowledgment sessionKept allow
-the app to retain its channel only after confirmed icon clearing. Older receivers
-without the acknowledgment flag use the previous exit behavior. Cleared file
-state is never restored on SDK resume. CAF idle auto-exit is disabled so the icon
-can remain between files; there is no application keepalive timer.
+Signed [49523123197](https://github.com/agawlbb/fileBeans/actions/runs/49523123197)
+and exact retained [upload49532487895](https://github.com/agawlbb/fileBeans/actions/runs/49532487895)
+pass on standard xcode-27, including identity/checksum and credential cleanup.
+Bounded512MiB/no-swap/oneCPU/PIDs64 read-only in-memory inspection confirms bundle/
+build73, app+extension profiles,5B0E6624/Bonjour/launch scheme/direct SDK linkage/
+resources/signature command and absence of production diagnostics/DEBUG probe.
+IPA8281216 bytes, SHA256
+077b84eee160fa40f34198f1fc80dcc69e638fc5198c8e1ed06b9f79993ef908.
+ZIP SHA256 c518d7ff4125157261e9ccc17d6089024e0b658bdc40f7e36d9aa730ffb4cfd2.
+Apple2363e774-023a-4c10-bf0f-64d08e9a6dec is independently VALID/not expired/
+IN_BETA_TESTING, non-exempt encryption false, auto-notify true and in the existing
+Joe internal group. Audience unchanged; no public submission/new testers.
 
-All20 receiver regressions and Swift syntax/config/isolation and diff checks pass.
-Eleven native lifecycle tests and additional geometry/rendering coverage are
-prepared, but native tests and physical-device acceptance have not run for this
-source. See TESTING.md.
-No task staging, generated build output or disposable artifact was created.
+Only /opt/vps/caddy/conf/filebeans-cast/receiver.mjs was atomically replaced;
+live SHA256 cb27688414730c1d6c6ccc9bddb6f4f253369b999614ea0c6a3da8f135b3b416.
+Public3assets200/exact bytes/no-store/no-referrer/CSP and anonymous capabilities401/
+test-module404 pass. Caddy config remains4e868054eb1911a8c93bcdf288e6d618850abed01ba9e482e3949636a47d7f94.
+All16 container identities/start/status/restarts/OOM states match during rollout.
+No API restart, Caddy reload/config change or image build. VPS recordefc70b0.
+Reconnect an existing Cast session once to load the new receiver.
+
+Signed artifact16869308074 and reviewed native16872462059/16875440932 are deleted.
+All5 task runs have0 artifacts. No local IPA/results/staging saved; bounded reader
+and VPS .receiver.mjs.tmp are absent. No disposable artifact retained; current live
+module remains for its configured serving role. VM138GiB/VPS32GiB free. No app
+build/release or receiver deployment remains pending for these changes.
 
 ## Cast controls cleanup — TestFlight0.1.0(72) delivered
 
