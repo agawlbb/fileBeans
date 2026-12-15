@@ -44,7 +44,9 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     private var activeSource: CastSource?
     private var selectedMovie: Movie?
     private var selectionOwner: UUID?
-    private var selectionIsPhoto = false
+    private var selectionClearsOnClose = false
+    private var idleSession = false
+    private var pendingKeepSession = false
     private let transport: CastTransport?
     private var loadTask: Task<Void, Never>?
     @Published private var remoteMayHaveMedia = false
@@ -87,19 +89,21 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     func select(_ file: FolderViewerFile, in files: [FolderViewerFile], content: FolderViewerContent?, viewerID: UUID) {
         guard !busy, !needsClearRetry, let source = file.castSource else { return }
         selectionOwner = viewerID
-        selectionIsPhoto = UTType(filenameExtension: (file.name as NSString).pathExtension)?.conforms(to: .image) == true
+        selectionClearsOnClose = !file.isAudio &&
+            (UTType(filenameExtension: (file.name as NSString).pathExtension)?.conforms(to: .image) == true ||
+             BrowserMedia.isMedia(name: file.name, type: ""))
         error = nil
         if !remoteMayHaveMedia { status = connected ? "Connected" : "" }
         stopSlideshow(); frames[currentID ?? ""] = framing
         self.files = files; activeSource = source; currentID = file.id; currentName = file.name
         framing = frames[file.id] ?? CastFraming(); selectedMovie = nil; photo = nil; preview = nil
-        if case .image(_, let image) = content { selectionIsPhoto = true; photo = image; updatePreview() }
-        if case .movie(let movie) = content { selectedMovie = movie }
+        if case .image(_, let image) = content { selectionClearsOnClose = true; photo = image; updatePreview() }
+        if case .movie(let movie) = content { selectionClearsOnClose = !movie.isAudio; selectedMovie = movie }
     }
     func viewerDidClose(_ viewerID: UUID) {
         guard selectionOwner == viewerID else { return }
-        if selectionIsPhoto {
-            stop()
+        if selectionClearsOnClose {
+            clear(keepSession: true)
         } else {
             selectionOwner = nil
             if !remoteMayHaveMedia && loadTask == nil {
@@ -115,12 +119,13 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         epoch = UUID(); loadTask?.cancel(); loadTask = nil; pendingLoad = nil
         currentID = nil; currentName = ""; activeSource = nil; files = []
         selectedMovie = nil; photo = nil; preview = nil
-        selectionOwner = nil; selectionIsPhoto = false
+        selectionOwner = nil; selectionClearsOnClose = false
         frames = [:]; framing = CastFraming(); aspect = .fit
         playing = false; position = 0; duration = 0; loadedForEpoch = false
         error = nil
     }
     private func endSession() {
+        idleSession = false
         if let transport { transport.endSession() }
         else { _ = context?.sessionManager.endSessionAndStopCasting(true) }
         sdkConnected = false
@@ -228,7 +233,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         resumePickerDiscovery()
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didStart session: GCKSession) {
-        guard selectionOwner != nil || remoteMayHaveMedia || pendingStop != nil || clearingAfterConnect else {
+        guard selectionOwner != nil || remoteMayHaveMedia || pendingStop != nil || clearingAfterConnect || idleSession else {
             connectionAttempt.finish(); endSession(); return
         }
         connectionAttempt.finish()
@@ -238,14 +243,14 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
             return
         }
         busy = false; status = "Connected"; stopDiscovery()
-        if clearingAfterConnect { clearingAfterConnect = false; stop() }
+        if clearingAfterConnect { clearingAfterConnect = false; clear(keepSession: pendingKeepSession) }
         // Connecting is explicit, but starting content remains a separate action.
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didResumeSession session: GCKSession) {
         // Reattach controls without sending LOAD or restoring old media.
         // A pending clear/load still owns its separate media deadline and busy state.
         let wasConnecting = connectionAttempt.id != nil
-        guard selectionOwner != nil || remoteMayHaveMedia || pendingStop != nil || clearingAfterConnect else {
+        guard selectionOwner != nil || remoteMayHaveMedia || pendingStop != nil || clearingAfterConnect || idleSession else {
             connectionAttempt.finish(); endSession(); return
         }
         connectionAttempt.finish()
@@ -256,7 +261,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         }
         if wasConnecting { busy = false }
         stopDiscovery()
-        if clearingAfterConnect { clearingAfterConnect = false; stop() }
+        if clearingAfterConnect { clearingAfterConnect = false; clear(keepSession: pendingKeepSession) }
     }
     @discardableResult private func attach(_ session: GCKSession) -> Bool {
         guard let cast = session as? GCKCastSession else { return false }
@@ -285,7 +290,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     }
     private func disconnected() {
         let uncertain = remoteMayHaveMedia || pendingStop != nil
-        sdkConnected = false; busy = false; channel = nil
+        sdkConnected = false; idleSession = false; busy = false; channel = nil
         deadline?.cancel(); deadline = nil
         forgetMedia()
         if uncertain { clearUnconfirmed = true; status = "TV clearing unconfirmed" }
@@ -388,6 +393,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     // Shared by the grant preparation path and deterministic transport tests.
     func sendLoad(_ payload: [String: Any], requestID: String) throws {
         guard connected, currentID != nil, !needsClearRetry, pendingStop == nil else { throw CancellationError() }
+        idleSession = false
         pendingLoad = requestID; remoteMayHaveMedia = true; busy = true
         guard send(payload) else { throw CastFailure("Receiver unavailable.") }
         guard pendingLoad == requestID else { return }
@@ -427,15 +433,20 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
             let acknowledged = payload["requestId"] as? String
             if let pendingStop { guard acknowledged == pendingStop else { return } }
             else { guard remoteMayHaveMedia, acknowledged == nil else { return } }
+            let receiverKeptSession = payload["sessionKept"] as? Bool == true
+            let keepSession = receiverKeptSession && (pendingStop == nil || pendingKeepSession)
             deadline?.cancel(); deadline = nil; pendingStop = nil
+            pendingKeepSession = false; idleSession = keepSession
             remoteMayHaveMedia = false; clearUnconfirmed = false
             busy = false; clearingAfterConnect = false
             forgetMedia(); status = "TV cleared"
             revokeGrants()
-            // The acknowledged icon stays on the receiver for its existing two seconds.
-            // An SDK connection alone must not keep past media accessible.
-            if let channel { context?.sessionManager.currentCastSession?.remove(channel) }
-            channel = nil; sdkConnected = false
+            // An idle connection retains controls, never the cleared selection.
+            if !keepSession {
+                if let channel { context?.sessionManager.currentCastSession?.remove(channel) }
+                channel = nil; sdkConnected = false
+                if receiverKeptSession { endSession() }
+            }
         } else if type == "error" {
             guard remoteMayHaveMedia, pendingStop == nil, !clearUnconfirmed else { return }
             stop(); error = "Unable to play this file."
@@ -447,10 +458,16 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
             revokeGrants(); return
         }
         if !connected, let lastDevice { clearingAfterConnect = true; connect(lastDevice) }
-        else { stop() }
+        else { clear(keepSession: pendingKeepSession) }
     }
     func stop() {
-        guard pendingStop == nil || !busy else { return }
+        clear(keepSession: false)
+    }
+    private func clear(keepSession: Bool) {
+        if pendingStop != nil && busy {
+            if !keepSession { pendingKeepSession = false }
+            return
+        }
         let shouldClear = connected || remoteMayHaveMedia || pendingStop != nil || clearUnconfirmed
         deadline?.cancel(); deadline = nil; connectionAttempt.finish()
         forgetMedia()
@@ -459,9 +476,10 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
             busy = false; status = ""; endSession(); return
         }
         busy = true; clearUnconfirmed = false
+        pendingKeepSession = keepSession
         let requestID = UUID().uuidString; pendingStop = requestID
         status = "Clearing TV…"
-        let sent = send(["type": "clear", "requestId": requestID])
+        let sent = send(["type": "clear", "requestId": requestID, "keepSession": keepSession])
         guard pendingStop == requestID else { return }
         deadline = Task { @MainActor in
             if sent { try? await Task.sleep(for: .seconds(8)) }

@@ -1,30 +1,38 @@
-## Photo cast privacy and zoom — pending native validation
+## Cast file clearing and photo zoom — pending delivery/native validation
 
 Local source checks pass: Swift syntax parsing (110 files), Python/plist/asset
 and project/workflow checks, app/extension credential isolation and git diff
 whitespace checks. These do not compile Swift or run XCTest. No build/release or
-server deployment was performed; installed TestFlight72 is unchanged.
+server deployment was performed; installed TestFlight72 is unchanged. The updated
+receiver also needs explicit deployment authorization. All20 receiver Node tests
+pass, including retained-session completion/closure, a fresh explicit LOAD after
+clearing, legacy clear-and-exit, concurrent Stop, stale photo/video callbacks and
+icon decode failure. These are synthetic CAF transport tests, not physical TVs.
 
 Prepared CastPrivacyTests exercise the real coordinator through an injected
 transport: immediate forgetting on Stop, a still-connected transport after
 confirmed clearing, repeated Stop, owning-photo closure versus controls/unrelated
 viewer closure, late/missing/stale load/clear acknowledgments and status, failed
 clear with generic Retry, an unconnected photo, an old viewer versus a new
-selection, preserved active audio/video controls, and natural receiver clearing.
+selection, video completion/closure retaining a cleared connection, explicit Stop
+during clearing, preserved active audio controls, and natural receiver clearing.
 CastImageTests add full containment/minimum and maximum zoom bounds for portrait
 and panorama in both fixed TV ratios, actual black-bar rendering, original-byte
 preservation and rendition bounds at all zoom extremes. Native tests are not run.
 
 Next authorized app build: run the native suite on the existing standard runner.
 Physical acceptance: pinch out a portrait/panorama in16:9/4:3, then Stop and close;
-the folder must offer no old-photo access. Close an actively casting photo and
-confirm the TV icon/clear flow and removal of the folder control. Close only
+the folder must offer no old-photo access. Close an actively casting photo/video
+and confirm the TV icon/clear flow, removal of file access and retained Cast
+connection. Cast a fresh file without reconnecting. Let a video finish and verify
+the same icon/connection behavior. Explicit Stop must end that session. Close only
 Casting controls and verify the photo remains active. Close another viewer and
 background/foreground while casting; neither may be treated as photo closure.
 Test loss of connectivity during clearing: generic cleanup remains, with no old
 photo/name/recast action. Reopen a photo and explicitly select Cast to start again.
-Audio/video must retain remote controls after their viewer closes. Physical
-device and native UI acceptance remain pending; no new receiver work is required.
+Audio must retain remote controls after its viewer closes. Physical device and
+native UI acceptance remain pending. Photo zoom/selection cleanup from12fe64a
+remains included in the pending app build.
 
 ## Cast controls cleanup — build72 delivered
 

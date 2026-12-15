@@ -1,8 +1,9 @@
-## Photo cast privacy and zoom — source ready, app build pending
+## Cast file clearing and photo zoom — app build and receiver deployment pending
 
 Implementation only; no app build, release or server deployment was requested
 for this task. TestFlight72 does not contain these changes. A future app build
-and release require a fresh explicit request. The receiver protocol is unchanged.
+and release require a fresh explicit request. Receiver deployment also needs an
+explicit request; the running receiver has not changed.
 
 Fixed 16:9/4:3 frames can zoom out to contain the complete photo, centered with
 black bars, while retaining fill at zoom1, Reset, Fit and the existing rendition
@@ -15,15 +16,24 @@ the folder's Casting button even if the SDK connection still exists. Unconfirmed
 clearing/revocation retains generic cleanup controls without a file or recast
 action. A fresh selection must come from an open viewer.
 
-Closing the owning photo viewer also stops/clears its cast. Actual presentation
-dismissal is tracked separately from sheet closure and backgrounding; unrelated
-viewers do not stop the cast. Closing audio/video viewers retains active remote
-playback controls. The receiver's existing benign-icon acknowledgment/exit flow
-is retained. No polling or idle timers were added.
+Closing the owning photo or video viewer clears that file to the icon while
+keeping the Cast session connected. Audio/video completion also clears to the
+icon without exiting. Actual presentation dismissal is tracked separately from
+sheet closure and backgrounding; unrelated viewers do not stop the cast. Closing
+an audio viewer retains active remote playback. Explicit Stop Casting still ends
+the session. Privacy timeout, standby/input loss and protected-access failure
+retain their existing clear-and-exit behavior. No polling or idle timers added.
 
-Local Swift syntax/config/isolation and diff checks pass. Eight native lifecycle
-tests and additional geometry/rendering coverage are prepared, but native tests
-and physical-device acceptance have not run for this source. See TESTING.md.
+The optional clear message flag keepSession and acknowledgment sessionKept allow
+the app to retain its channel only after confirmed icon clearing. Older receivers
+without the acknowledgment flag use the previous exit behavior. Cleared file
+state is never restored on SDK resume. CAF idle auto-exit is disabled so the icon
+can remain between files; there is no application keepalive timer.
+
+All20 receiver regressions and Swift syntax/config/isolation and diff checks pass.
+Eleven native lifecycle tests and additional geometry/rendering coverage are
+prepared, but native tests and physical-device acceptance have not run for this
+source. See TESTING.md.
 No task staging, generated build output or disposable artifact was created.
 
 ## Cast controls cleanup — TestFlight0.1.0(72) delivered

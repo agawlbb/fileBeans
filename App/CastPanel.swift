@@ -98,7 +98,7 @@ struct CastPanel: View {
                             Button("Cast Current File",systemImage:"tv") { casting.castCurrent() }
                                 .disabled(!casting.canCastCurrent)
                         }
-                        if casting.visible {
+                        if casting.connected || casting.visible {
                             Button("Stop Casting",role:.destructive) { casting.stop() }
                         }
                     }

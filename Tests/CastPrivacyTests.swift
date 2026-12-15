@@ -91,7 +91,10 @@ final class CastPrivacyTests: XCTestCase {
         cast.viewerDidClose(owner)
         assertForgotten(cast)
         XCTAssertNotNil(transport.clearID)
-        cast.receive(["type": "cleared", "requestId": transport.clearID!])
+        XCTAssertEqual(transport.messages.last?["keepSession"] as? Bool, true)
+        cast.receive(["type": "cleared", "requestId": transport.clearID!, "sessionKept": true])
+        XCTAssertEqual(transport.ended, 0)
+        XCTAssertFalse(cast.visible)
     }
 
     func testClosingPhotoDuringLoadRejectsLateAcknowledgementsAndStatus() throws {
@@ -132,7 +135,8 @@ final class CastPrivacyTests: XCTestCase {
         cast.retryClear()
         XCTAssertEqual(transport.messages.filter { $0["type"] as? String == "load" }.count, 1)
         XCTAssertEqual(transport.messages.filter { $0["type"] as? String == "clear" }.count, 2)
-        cast.receive(["type": "cleared", "requestId": transport.clearID!])
+        XCTAssertEqual(transport.messages.last?["keepSession"] as? Bool, true)
+        cast.receive(["type": "cleared", "requestId": transport.clearID!, "sessionKept": true])
         XCTAssertFalse(cast.visible)
     }
 
@@ -169,25 +173,68 @@ final class CastPrivacyTests: XCTestCase {
         cast.receive(["type": "cleared", "requestId": transport.clearID!])
     }
 
-    func testClosingAudioAndVideoKeepsActiveRemotePlaybackWithoutOfferingRecast() throws {
-        for name in ["video.mp4", "music.m4a"] {
-            let transport = PrivacyTransport(), owner = UUID()
-            let cast = CastCoordinator(transport: transport.transport)
-            let file = file(name)
-            cast.select(file, in: [file], content: nil, viewerID: owner)
-            _ = try load(cast)
-            cast.viewerDidClose(owner)
-            XCTAssertTrue(cast.visible)
-            XCTAssertFalse(cast.hasOpenSelection)
-            XCTAssertFalse(cast.canCastCurrent)
-            XCTAssertNil(transport.clearID)
-            cast.receive(["type": "status", "playing": true, "position": 2.0, "duration": 80.0])
-            XCTAssertTrue(cast.playing)
-            XCTAssertEqual(cast.duration, 80)
-            cast.stop()
-            cast.receive(["type": "cleared", "requestId": transport.clearID!])
-            assertForgotten(cast)
-        }
+    func testClosingVideoClearsFileAndRetainsConnectionForAFreshSelection() throws {
+        let transport = PrivacyTransport(), owner = UUID()
+        let cast = CastCoordinator(transport: transport.transport)
+        let video = file("video.mp4")
+        cast.select(video, in: [video], content: nil, viewerID: owner)
+        _ = try load(cast)
+        cast.viewerDidClose(owner)
+        assertForgotten(cast)
+        XCTAssertEqual(transport.messages.last?["keepSession"] as? Bool, true)
+        cast.receive(["type": "cleared", "requestId": transport.clearID!, "sessionKept": true])
+        XCTAssertEqual(transport.ended, 0)
+        XCTAssertFalse(cast.visible)
+        selectPhoto(cast, owner: UUID())
+        XCTAssertTrue(cast.canCastCurrent)
+        _ = try load(cast)
+        cast.stop()
+        XCTAssertEqual(transport.messages.last?["keepSession"] as? Bool, false)
+        cast.receive(["type": "cleared", "requestId": transport.clearID!, "sessionKept": false])
+    }
+
+    func testExplicitStopDuringFileClearingEndsTheRetainedSessionAfterAcknowledgment() throws {
+        let transport = PrivacyTransport(), owner = UUID()
+        let cast = CastCoordinator(transport: transport.transport)
+        selectPhoto(cast, owner: owner)
+        _ = try load(cast)
+        cast.viewerDidClose(owner)
+        cast.stop()
+        cast.receive(["type": "cleared", "requestId": transport.clearID!, "sessionKept": true])
+        XCTAssertEqual(transport.ended, 1)
+        assertForgotten(cast)
+        XCTAssertFalse(cast.visible)
+    }
+
+    func testVideoCompletionKeepsConnectionWithoutRetainingTheFinishedFile() throws {
+        let transport = PrivacyTransport(), owner = UUID()
+        let cast = CastCoordinator(transport: transport.transport)
+        let video = file("video.mp4")
+        cast.select(video, in: [video], content: nil, viewerID: owner)
+        _ = try load(cast)
+        cast.receive(["type": "cleared", "requestId": NSNull(), "reason": "finished", "sessionKept": true])
+        assertForgotten(cast)
+        XCTAssertFalse(cast.visible)
+        XCTAssertEqual(transport.ended, 0)
+    }
+
+    func testClosingAudioKeepsActiveRemotePlaybackWithoutOfferingRecast() throws {
+        let transport = PrivacyTransport(), owner = UUID()
+        let cast = CastCoordinator(transport: transport.transport)
+        let file = file("music.m4a")
+        cast.select(file, in: [file], content: nil, viewerID: owner)
+        _ = try load(cast)
+        cast.viewerDidClose(owner)
+        XCTAssertTrue(cast.visible)
+        XCTAssertFalse(cast.hasOpenSelection)
+        XCTAssertFalse(cast.canCastCurrent)
+        XCTAssertNil(transport.clearID)
+        cast.receive(["type": "status", "playing": true, "position": 2.0, "duration": 80.0])
+        XCTAssertTrue(cast.playing)
+        XCTAssertEqual(cast.duration, 80)
+        cast.stop()
+        cast.receive(["type": "cleared", "requestId": transport.clearID!])
+        assertForgotten(cast)
     }
 
     func testNaturalReceiverClearRequiresFreshSelectionBeforeCastingAgain() throws {

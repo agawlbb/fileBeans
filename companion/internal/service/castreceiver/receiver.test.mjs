@@ -57,7 +57,7 @@ test("clearing covers content before stopping media and removes the image source
 import vm from "node:vm";
 import {readFile} from "node:fs/promises";
 const receiverCode = (await readFile(new URL("receiver.mjs",import.meta.url),"utf8")).replace(/^export /gm,"");
-function receiverHarness(activityStatus = 204) {
+function receiverHarness(activityStatus = 204, loadResult = async () => {}) {
   const network = [];
   const timers = new Map(), messages = [], requests = [], listeners = {}, events = {}, interceptors = {};
   let next=0, stopped=false, state="PAUSED", systemStopped=0, starts=0, startOptions;
@@ -73,7 +73,7 @@ function receiverHarness(activityStatus = 204) {
       if (["QUEUE_NEXT","QUEUE_PREV"].includes(type)) throw new Error("Unknown message type - "+type);
       interceptors[type]=fn;
     },addEventListener(type,fn){events[type]=fn;},
-    async load(request){assert(interceptors.LOAD(request));state="PLAYING";stopped=false;requests.push(request);}
+    async load(request){assert(interceptors.LOAD(request));state="PLAYING";stopped=false;requests.push(request);await loadResult(request);}
   };
   const context={getPlayerManager:()=>manager,sendCustomMessage(ns,owner,message){messages.push(message);},
     stop(){systemStopped++;},getSystemVolume:()=>({level:0.5}),canDisplayType:()=>true,
@@ -91,12 +91,13 @@ function receiverHarness(activityStatus = 204) {
   const load=(kind="image",manual=true)=>({type:"load",kind,manual,requestId:"load",contentType:kind==="image"?"image/jpeg":`${kind}/mp4`,position:42,
     url:`https://example.test/companion/cast/media/${"a".repeat(32)}/${"b".repeat(32)}`,
     revokeUrl:`https://example.test/companion/cast/session/${"a".repeat(32)}/${"b".repeat(32)}`});
-  return {network,timers,messages,requests,listeners,events,interceptors,privacy,photo,player,load,send,flush,isStopped:()=>stopped,exits:()=>systemStopped,starts:()=>starts,startOptions:()=>startOptions};
+  return {network,timers,messages,requests,listeners,events,interceptors,privacy,photo,player,icon,load,send,flush,isStopped:()=>stopped,exits:()=>systemStopped,starts:()=>starts,startOptions:()=>startOptions};
 }
 test("receiver reaches CAF start and blocks normalized next/previous queue requests",()=>{
  const h=receiverHarness();
  assert.equal(h.starts(),1);
  assert.equal(h.startOptions().customNamespaces["urn:x-cast:com.filebeans.media"],"JSON");
+ assert.equal(h.startOptions().disableIdleTimeout,true);
  assert.equal(h.interceptors.QUEUE_NEXT,undefined);
  assert.equal(h.interceptors.QUEUE_PREV,undefined);
  for(const jump of [-1,1]) assert.equal(h.interceptors.QUEUE_UPDATE({jump}),null);
@@ -124,7 +125,65 @@ test("audio and video hand off position, clear on completion and never auto resu
   assert.equal(h.requests[0].media.metadata.title,"fileBeans");
   h.events.MEDIA_FINISHED();await h.flush();assert.equal(h.privacy.style.display,"flex");assert(h.messages.some(x=>x.reason==="finished"));
   assert.equal(h.interceptors.LOAD(h.requests[0]),null);
+  assert.equal(h.timers.size,0);assert.equal(h.exits(),0);
+  assert(h.messages.some(x=>x.type==="cleared"&&x.sessionKept===true));
+  assert(h.network.some(x=>x.method==="DELETE"));
+  await h.send(h.load());assert.equal(h.privacy.style.display,"none");
  }
+});
+test("clearing a photo or video keeps only the icon and accepts a fresh explicit file",async()=>{
+ for(const kind of ["image","video"]){
+  const h=receiverHarness();const original=h.load(kind);original.activityUrl=original.revokeUrl+"/activity";
+  await h.send(original);
+  await h.send({type:"clear",requestId:"closed",keepSession:true});
+  assert.equal(h.privacy.style.display,"flex");assert.equal(h.photo.src,null);
+  assert.equal(h.player.style.display,"none");assert(h.isStopped());
+  assert.equal(h.exits(),0);assert.equal(h.timers.size,0);
+  assert(h.network.some(x=>x.method==="DELETE"&&x.url===original.revokeUrl));
+  assert(h.messages.some(x=>x.type==="cleared"&&x.requestId==="closed"&&x.sessionKept===true));
+  assert.equal(h.interceptors.LOAD({media:{contentId:original.url}}),null);
+  const previousMessages=h.messages.length;
+  await h.send({type:"play"});assert.equal(h.messages.length,previousMessages);
+  await h.send(h.load("video"));assert.equal(h.privacy.style.display,"none");
+  await h.send({type:"clear",requestId:"disconnect"});
+  assert(h.messages.some(x=>x.type==="cleared"&&x.requestId==="disconnect"&&x.sessionKept===false));
+  const exit=[...h.timers.values()].find(x=>x.ms===2000);assert(exit);exit.fn();assert.equal(h.exits(),1);
+ }
+});
+test("Stop while returning to the icon ends the session and acknowledges both clears",async()=>{
+ const h=receiverHarness();await h.send(h.load());
+ const first=h.listeners.command({senderId:"phone",data:{type:"clear",requestId:"closed",keepSession:true}});
+ const second=h.listeners.command({senderId:"phone",data:{type:"clear",requestId:"stop"}});
+ await Promise.all([first,second]);await h.flush();
+ for(const id of ["closed","stop"]) assert(h.messages.some(x=>x.type==="cleared"&&x.requestId===id&&x.sessionKept===false));
+ assert.equal(h.privacy.style.display,"flex");assert.equal(h.timers.size,1);
+});
+test("a late cancelled video failure cannot clear the next file or end the retained session",async()=>{
+ let failFirst, calls=0;
+ const h=receiverHarness(204,()=>++calls===1?new Promise((resolve,reject)=>{failFirst=reject;}):Promise.resolve());
+ const pending=h.listeners.command({senderId:"phone",data:h.load("video")});await h.flush();
+ assert.equal(typeof failFirst,"function");
+ await h.send({type:"clear",requestId:"closed",keepSession:true});
+ assert.equal(h.privacy.style.display,"flex");assert.equal(h.timers.size,0);
+ await h.send(h.load("video"));assert.equal(h.privacy.style.display,"none");
+ failFirst(new Error("cancelled"));await pending;await h.flush();
+ assert.equal(h.privacy.style.display,"none");assert.equal(h.exits(),0);
+ assert.equal(h.messages.filter(x=>x.type==="error").length,0);
+});
+test("a stale photo callback cannot restore cleared content",async()=>{
+ const h=receiverHarness();await h.send(h.load());const stale=h.photo.onload;
+ await h.send({type:"clear",requestId:"closed",keepSession:true});
+ const count=h.messages.length;stale();await h.flush();
+ assert.equal(h.privacy.style.display,"flex");assert.equal(h.photo.src,null);
+ assert.equal(h.messages.length,count);assert.equal(h.timers.size,0);
+});
+test("failure to decode the benign icon does not acknowledge a retained session",async()=>{
+ const h=receiverHarness();await h.send(h.load());
+ h.icon.decode=async()=>{throw new Error("decode");};
+ await h.send({type:"clear",requestId:"closed",keepSession:true});
+ assert(h.messages.some(x=>x.type==="clearFailed"&&x.requestId==="closed"));
+ assert(!h.messages.some(x=>x.type==="cleared"));assert.equal(h.exits(),1);
+ assert.equal(h.photo.src,null);assert.equal(h.timers.size,0);
 });
 test("reported TV standby and input changes clear images",async()=>{
  for(const [name,event] of [["STANDBY_CHANGED",{isStandby:true}],["VISIBILITY_CHANGED",{isVisible:false}]]){

@@ -89,6 +89,8 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
   const photo = document.getElementById("photo");
   const player = document.querySelector("cast-media-player");
   let owner = null, current = null, generation = 0, exiting = false, loading = false;
+  let clearing = false, exitAfterClear = false;
+  const clearRequests = [];
   const deadline = new PrivacyDeadline(reason => void clear(reason));
   const activity = new ProtectedActivity(
     (url, signal) => fetch(url, {method:"POST", cache:"no-store", signal}),
@@ -101,9 +103,12 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
     if (url) void fetch(url, {method:"DELETE", cache:"no-store", keepalive:true,
       signal:AbortSignal.timeout(5000)}).catch(() => {});
   };
-  async function clear(reason, requestId = null) {
+  async function clear(reason, requestId = null, keepSession = false) {
     if (exiting) return;
-    exiting = true; ++generation; loading = false;
+    clearRequests.push({reason, requestId});
+    if (clearing) { exitAfterClear ||= !keepSession; return; }
+    clearing = true; exitAfterClear = !keepSession;
+    ++generation; loading = false;
     deadline.stop(); activity.stop();
     const previous = current; current = null;
     await clearPresentation(privacy, manager, photo);
@@ -112,11 +117,14 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
     // Acknowledge after the bundled icon is decoded and a paint is possible.
     // This is receiver acknowledgment, never proof of the physical panel state.
     try { await privacy.querySelector("img").decode(); } catch {
+      exiting = true; clearing = false; clearRequests.length = 0;
       send({type:"clearFailed", requestId}); context.stop(); return;
     }
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    send({type:"cleared", requestId, reason});
-    setTimeout(() => context.stop(), 2000);
+    const sessionKept = !exitAfterClear;
+    exiting = !sessionKept; clearing = false;
+    for (const request of clearRequests.splice(0)) send({type:"cleared", ...request, sessionKept});
+    if (!sessionKept) setTimeout(() => context.stop(), 2000);
   }
   function status() {
     if (!current || current.kind === "image" || exiting) return;
@@ -141,7 +149,7 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
     cast.framework.events.EventType.PLAYING, cast.framework.events.EventType.PAUSE,
     cast.framework.events.EventType.TIME_UPDATE, cast.framework.events.EventType.BUFFERING].filter(Boolean)) manager.addEventListener(event, status);
   manager.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, () => {
-    if (current && current.kind !== "image" && !loading) void clear("finished");
+    if (current && current.kind !== "image" && !loading) void clear("finished", null, true);
   });
   manager.addEventListener(cast.framework.events.EventType.ERROR, () => {
     if (current) { send({type:"error", message:"Unable to play this format"}); void clear("error"); }
@@ -157,7 +165,8 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
     let message = event.data;
     if (typeof message === "string") { try { message = JSON.parse(message); } catch { return; } }
     if (!message || exiting || (owner && owner !== event.senderId)) return;
-    if (message.type === "clear") { owner ??= event.senderId; void clear("stopped", message.requestId); return; }
+    if (message.type === "clear") { owner ??= event.senderId; void clear("stopped", message.requestId, message.keepSession === true); return; }
+    if (clearing) return;
     if (message.type === "load") {
       if (!permittedURL(message.url, location.origin, "media", basePath) ||
           !permittedURL(message.revokeUrl, location.origin, "session", basePath)) return;
@@ -172,6 +181,7 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
       current = {url:message.url, revokeUrl:message.revokeUrl, kind:message.kind, activityUrl:message.activityUrl};
       loading = true;
       await clearPresentation(privacy, manager, photo);
+      if (generation !== run || exiting || clearing) return;
       if (previous?.url !== current.url) revoke(previous?.revokeUrl);
       player.style.display = "none";
       if (message.kind !== "image" || previous?.kind !== "image" || message.manual !== false) deadline.loaded(false);
@@ -182,7 +192,10 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
           activity.start(current.activityUrl);
           send({type:"loaded", requestId:message.requestId});
         };
-        photo.onerror = () => { send({type:"error",message:"Unable to show image"}); void clear("error"); };
+        photo.onerror = () => {
+          if (generation !== run || exiting) return;
+          send({type:"error",message:"Unable to show image"}); void clear("error");
+        };
         photo.src = message.url;
       } else {
         if (!/^audio\/|^video\//.test(message.contentType) || !context.canDisplayType(message.contentType)) {
@@ -200,7 +213,10 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
           loading = false; player.style.display = "block"; privacy.style.display = "none";
           activity.start(current.activityUrl);
           send({type:"loaded",requestId:message.requestId}); status();
-        } catch { send({type:"error",message:"Unable to play this format"}); void clear("error"); }
+        } catch {
+          if (generation !== run || exiting) return;
+          send({type:"error",message:"Unable to play this format"}); void clear("error");
+        }
       }
       return;
     }
@@ -213,5 +229,5 @@ if (typeof cast !== "undefined" && typeof document !== "undefined") {
     else return;
     deadline.manual();
   });
-  context.start({customNamespaces:{[namespace]:cast.framework.system.MessageType.JSON},disableIdleTimeout:false});
+  context.start({customNamespaces:{[namespace]:cast.framework.system.MessageType.JSON},disableIdleTimeout:true});
 }
