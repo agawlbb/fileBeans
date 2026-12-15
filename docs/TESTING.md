@@ -1,3 +1,31 @@
+## Photo cast privacy and zoom — pending native validation
+
+Local source checks pass: Swift syntax parsing (110 files), Python/plist/asset
+and project/workflow checks, app/extension credential isolation and git diff
+whitespace checks. These do not compile Swift or run XCTest. No build/release or
+server deployment was performed; installed TestFlight72 is unchanged.
+
+Prepared CastPrivacyTests exercise the real coordinator through an injected
+transport: immediate forgetting on Stop, a still-connected transport after
+confirmed clearing, repeated Stop, owning-photo closure versus controls/unrelated
+viewer closure, late/missing/stale load/clear acknowledgments and status, failed
+clear with generic Retry, an unconnected photo, an old viewer versus a new
+selection, preserved active audio/video controls, and natural receiver clearing.
+CastImageTests add full containment/minimum and maximum zoom bounds for portrait
+and panorama in both fixed TV ratios, actual black-bar rendering, original-byte
+preservation and rendition bounds at all zoom extremes. Native tests are not run.
+
+Next authorized app build: run the native suite on the existing standard runner.
+Physical acceptance: pinch out a portrait/panorama in16:9/4:3, then Stop and close;
+the folder must offer no old-photo access. Close an actively casting photo and
+confirm the TV icon/clear flow and removal of the folder control. Close only
+Casting controls and verify the photo remains active. Close another viewer and
+background/foreground while casting; neither may be treated as photo closure.
+Test loss of connectivity during clearing: generic cleanup remains, with no old
+photo/name/recast action. Reopen a photo and explicitly select Cast to start again.
+Audio/video must retain remote controls after their viewer closes. Physical
+device and native UI acceptance remain pending; no new receiver work is required.
+
 ## Cast controls cleanup — build72 delivered
 
 Sourcec7bf4cf/tag testflight/0.1.0-72 delivered. Native48548812374 records221 unit/

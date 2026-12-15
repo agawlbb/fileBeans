@@ -34,15 +34,15 @@ struct CastPanel: View {
                         Text(casting.discoveryProbe).accessibilityIdentifier("Cast Discovery Probe")
                     }
                     #endif
-                    if !casting.connected {
-                        if casting.configured {
+                    if !casting.connected && !casting.needsClearRetry {
+                        if casting.hasOpenSelection && casting.configured {
                             ForEach(casting.devices, id:\.uniqueID) { device in
                                 Button(device.friendlyName ?? "Chromecast") { casting.connect(device) }
                             }
                             if casting.devices.isEmpty {
                                 Text("No devices found").foregroundStyle(.secondary)
                             }
-                        } else { Text("Casting is not configured.") }
+                        } else if casting.hasOpenSelection { Text("Casting is not configured.") }
                     } else {
                         if !casting.currentName.isEmpty { Text(casting.currentName).lineLimit(2) }
                         if let preview = casting.preview {
@@ -62,8 +62,10 @@ struct CastPanel: View {
                                     casting.framing = moved; casting.updatePreview()
                                 }.onEnded { _ in dragStart = nil; casting.applyCrop() })
                                 .simultaneousGesture(MagnificationGesture().onChanged { scale in
+                                    guard let image = casting.photo else { return }
                                     if zoomStart == nil { zoomStart = casting.framing.zoom; casting.stopSlideshow() }
-                                    casting.framing.zoom = min(8,max(1,(zoomStart ?? 1)*scale)); casting.updatePreview()
+                                    let minimum = CastFraming.minimumZoom(in: image.size, aspect: casting.aspect)
+                                    casting.framing.zoom = min(8,max(minimum,(zoomStart ?? 1)*scale)); casting.updatePreview()
                                 }.onEnded { _ in zoomStart = nil; casting.applyCrop() })
                                 .accessibilityLabel("TV Crop Preview").disabled(casting.busy)
                             Picker("TV Crop",selection:$casting.aspect) {
@@ -92,11 +94,15 @@ struct CastPanel: View {
                                 Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
                             }
                         }
-                        Button("Cast Current File",systemImage:"tv") { casting.castCurrent() }
-                            .disabled(casting.currentID == nil || casting.busy || casting.status == "TV cleared")
-                        Button("Stop Casting",role:.destructive) { casting.stop() }
+                        if casting.hasOpenSelection {
+                            Button("Cast Current File",systemImage:"tv") { casting.castCurrent() }
+                                .disabled(!casting.canCastCurrent)
+                        }
+                        if casting.visible {
+                            Button("Stop Casting",role:.destructive) { casting.stop() }
+                        }
                     }
-                    if casting.status == "TV clearing unconfirmed" { Button("Retry") { casting.retryClear() } }
+                    if casting.needsClearRetry { Button("Retry") { casting.retryClear() }.disabled(casting.busy) }
                 }.padding()
             }
             .navigationTitle("Casting")

@@ -19,7 +19,7 @@ struct BackgroundAudioFixture: View {
             }
             viewer = FolderViewerSession(files: files, selected: files[0].id)
         }
-        .fullScreenCover(item: $viewer) { FolderViewer(session: $0) }
+        .folderViewer(session: $viewer)
     }
 }
 

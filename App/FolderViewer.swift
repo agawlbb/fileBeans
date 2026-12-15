@@ -325,7 +325,7 @@ struct FolderViewer: View {
         .onChange(of: scenePhase) { _, _ in updateScreenAwake() }
         .onDisappear { visible = false; updateScreenAwake(); if scenePhase == .active { cache.clear() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in cache.trimToSelected() }
-        .onReceive(NotificationCenter.default.publisher(for: .fileBeansProtectionChanged)) { _ in cache.clear(); dismiss() }
+        .onReceive(NotificationCenter.default.publisher(for: .fileBeansProtectionChanged)) { _ in close() }
         .overlay(alignment: .topLeading) {
             if !fullScreen, session.files.first(where: { $0.id == selected })?.canPrefetch == true {
                 Button {
@@ -343,7 +343,7 @@ struct FolderViewer: View {
             if let file = session.files.first(where: { $0.id == selected }), file.castSource != nil {
                 Button("Cast", systemImage: "tv") {
                     CastCoordinator.shared.pauseLocalPlayback(content: cache.contents[file.id])
-                    CastCoordinator.shared.select(file, in: session.files, content: cache.contents[file.id])
+                    CastCoordinator.shared.select(file, in: session.files, content: cache.contents[file.id], viewerID: session.id)
                     showingCast = true
                 }
                 .labelStyle(.iconOnly).font(.title2).padding()
@@ -352,10 +352,36 @@ struct FolderViewer: View {
         }
         .overlay(alignment: .topTrailing) {
             if !fullScreen {
-                Button("Done") { cache.clear(); dismiss() }
+                Button("Done") { close() }
                     .padding().background(.regularMaterial, in: Capsule()).padding()
             }
         }
+    }
+    private func close() {
+        CastCoordinator.shared.viewerDidClose(session.id)
+        cache.clear()
+        dismiss()
+    }
+}
+
+/// The presentation owns closure; backgrounding and opening a sheet do not.
+private struct FolderViewerPresentation: ViewModifier {
+    @Binding var session: FolderViewerSession?
+    @State private var presentedID: UUID?
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(item: $session, onDismiss: {
+            if let presentedID { CastCoordinator.shared.viewerDidClose(presentedID) }
+            presentedID = nil
+        }) { session in
+            FolderViewer(session: session).onAppear { presentedID = session.id }
+        }
+    }
+}
+
+extension View {
+    func folderViewer(session: Binding<FolderViewerSession?>) -> some View {
+        modifier(FolderViewerPresentation(session: session))
     }
 }
 

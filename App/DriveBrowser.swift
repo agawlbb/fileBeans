@@ -197,7 +197,7 @@ struct DriveBrowser: View {
                     photos = []
                 }
             }
-            .fullScreenCover(item: $viewer) { FolderViewer(session: $0) }
+            .folderViewer(session: $viewer)
     }
     private var browser: some View {
         BrowserFileCollection(items: visible, grid: grid, header: header, row: { item, large in entry(item, large: large) },

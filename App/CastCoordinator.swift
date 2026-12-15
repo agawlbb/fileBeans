@@ -18,7 +18,8 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     static let shared = CastCoordinator()
     static let namespace = "urn:x-cast:com.filebeans.media"
     @Published var devices: [GCKDevice] = []
-    @Published private(set) var connected = false
+    @Published private var sdkConnected = false
+    var connected: Bool { transport?.isConnected() ?? sdkConnected }
     @Published private(set) var busy = false
     @Published private(set) var status = ""
     @Published var error: String?
@@ -42,6 +43,14 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     private var files: [FolderViewerFile] = []
     private var activeSource: CastSource?
     private var selectedMovie: Movie?
+    private var selectionOwner: UUID?
+    private var selectionIsPhoto = false
+    private let transport: CastTransport?
+    private var loadTask: Task<Void, Never>?
+    @Published private var remoteMayHaveMedia = false
+    @Published private var clearUnconfirmed = false
+    @Published private var revocationFailed = false
+    private var revocationsInFlight = 0
     private var grants: [(Connection, String)] = []
     private var epoch = UUID()
     private var pendingLoad: String?
@@ -54,7 +63,20 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     private var pickerOpen = false
     private var connectionAttempt = CastConnectionAttempt()
     private var loadedForEpoch = false
-    var visible: Bool { connected || busy || !status.isEmpty }
+    var needsClearRetry: Bool { clearUnconfirmed || revocationFailed }
+    var hasOpenSelection: Bool { selectionOwner != nil && currentID != nil }
+    var visible: Bool {
+        busy || remoteMayHaveMedia || pendingStop != nil || needsClearRetry ||
+            (connected && hasOpenSelection)
+    }
+    var canCastCurrent: Bool {
+        connected && !busy && !needsClearRetry && pendingStop == nil &&
+            hasOpenSelection
+    }
+    init(transport: CastTransport? = nil) {
+        self.transport = transport
+        super.init()
+    }
     var configured: Bool { Self.receiverID != nil }
     private static var receiverID: String? {
         guard let id = Bundle.main.object(forInfoDictionaryKey: "CastReceiverAppID") as? String,
@@ -62,13 +84,46 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         return id
     }
 
-    func select(_ file: FolderViewerFile, in files: [FolderViewerFile], content: FolderViewerContent?) {
-        guard !busy, let source = file.castSource else { return }
+    func select(_ file: FolderViewerFile, in files: [FolderViewerFile], content: FolderViewerContent?, viewerID: UUID) {
+        guard !busy, !needsClearRetry, let source = file.castSource else { return }
+        selectionOwner = viewerID
+        selectionIsPhoto = UTType(filenameExtension: (file.name as NSString).pathExtension)?.conforms(to: .image) == true
+        error = nil
+        if !remoteMayHaveMedia { status = connected ? "Connected" : "" }
         stopSlideshow(); frames[currentID ?? ""] = framing
         self.files = files; activeSource = source; currentID = file.id; currentName = file.name
         framing = frames[file.id] ?? CastFraming(); selectedMovie = nil; photo = nil; preview = nil
-        if case .image(_, let image) = content { photo = image; updatePreview() }
+        if case .image(_, let image) = content { selectionIsPhoto = true; photo = image; updatePreview() }
         if case .movie(let movie) = content { selectedMovie = movie }
+    }
+    func viewerDidClose(_ viewerID: UUID) {
+        guard selectionOwner == viewerID else { return }
+        if selectionIsPhoto {
+            stop()
+        } else {
+            selectionOwner = nil
+            if !remoteMayHaveMedia && loadTask == nil {
+                forgetMedia()
+                connectionAttempt.finish()
+                busy = false; status = ""
+                endSession()
+            }
+        }
+    }
+    private func forgetMedia() {
+        stopSlideshow()
+        epoch = UUID(); loadTask?.cancel(); loadTask = nil; pendingLoad = nil
+        currentID = nil; currentName = ""; activeSource = nil; files = []
+        selectedMovie = nil; photo = nil; preview = nil
+        selectionOwner = nil; selectionIsPhoto = false
+        frames = [:]; framing = CastFraming(); aspect = .fit
+        playing = false; position = 0; duration = 0; loadedForEpoch = false
+        error = nil
+    }
+    private func endSession() {
+        if let transport { transport.endSession() }
+        else { _ = context?.sessionManager.endSessionAndStopCasting(true) }
+        sdkConnected = false
     }
     func pauseLocalPlayback(content: FolderViewerContent? = nil) {
         let movie: Movie?
@@ -80,6 +135,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     }
     func openPicker() {
         guard configured else { error = "Casting is not configured."; return }
+        if transport != nil { pickerOpen = true; return }
         if context == nil {
             let options = GCKCastOptions(discoveryCriteria: GCKDiscoveryCriteria(applicationID: Self.receiverID!))
             options.disableDiscoveryAutostart = true
@@ -115,6 +171,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     }
     func closePicker() {
         pickerOpen = false; stopDiscovery()
+        if !visible { status = ""; error = nil }
     }
     private func stopDiscovery() {
         context?.discoveryManager.passiveScan = true
@@ -143,6 +200,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     func didUpdate(_ device: GCKDevice, at index: UInt) { refreshDevices() }
     func connect(_ device: GCKDevice) {
         guard !busy else { return }
+        if needsClearRetry && !clearingAfterConnect { return }
         lastDevice = device; busy = true; status = "Connecting…"; error = nil
         let attempt = connectionAttempt.begin()
         let accepted = context?.sessionManager.startSession(with: device) == true
@@ -161,7 +219,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
             guard !Task.isCancelled, self.connectionAttempt.isCurrent(attempt), !self.connected else { return }
             self.connectionFailed(NSError(domain: "fileBeans.Cast", code: 2,
                 userInfo: [NSLocalizedDescriptionKey: "The connection attempt timed out."]))
-            _ = self.context?.sessionManager.endSessionAndStopCasting(true)
+            self.endSession()
         }
     }
     private func connectionFailed(_ cause: Error) {
@@ -170,6 +228,9 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         resumePickerDiscovery()
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didStart session: GCKSession) {
+        guard selectionOwner != nil || remoteMayHaveMedia || pendingStop != nil || clearingAfterConnect else {
+            connectionAttempt.finish(); endSession(); return
+        }
         connectionAttempt.finish()
         guard attach(session) else {
             connectionFailed(NSError(domain: "fileBeans.Cast", code: 3,
@@ -184,6 +245,9 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         // Reattach controls without sending LOAD or restoring old media.
         // A pending clear/load still owns its separate media deadline and busy state.
         let wasConnecting = connectionAttempt.id != nil
+        guard selectionOwner != nil || remoteMayHaveMedia || pendingStop != nil || clearingAfterConnect else {
+            connectionAttempt.finish(); endSession(); return
+        }
         connectionAttempt.finish()
         guard attach(session) else {
             connectionFailed(NSError(domain: "fileBeans.Cast", code: 3,
@@ -198,7 +262,7 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         guard let cast = session as? GCKCastSession else { return false }
         if let channel { cast.remove(channel) }
         let channel = GCKGenericChannel(namespace: Self.namespace)
-        channel.delegate = self; cast.add(channel); self.channel = channel; connected = true
+        channel.delegate = self; cast.add(channel); self.channel = channel; sdkConnected = true
         return true
     }
     func sessionManager(_ sessionManager: GCKSessionManager, didFailToStart session: GCKSession, withError error: Error) {
@@ -215,17 +279,21 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
         disconnected(); resumePickerDiscovery()
     }
     func castChannelDidDisconnect(_ channel: GCKGenericChannel) {
+        guard self.channel === channel else { return }
         // Suspension while locked is not a confirmed stop or clear.
-        if pendingStop != nil { status = "TV clearing unconfirmed" }
+        if pendingStop != nil { clearUnconfirmed = true; status = "TV clearing unconfirmed" }
     }
     private func disconnected() {
-        if loadedForEpoch && status != "TV cleared" { status = "TV clearing unconfirmed" }
-        connected = false; busy = false; channel = nil; deadline?.cancel(); deadline = nil
-        stopSlideshow(); epoch = UUID(); pendingLoad = nil; frames = [:]; framing = CastFraming(); aspect = .fit
-        photo = nil; preview = nil; selectedMovie = nil
+        let uncertain = remoteMayHaveMedia || pendingStop != nil
+        sdkConnected = false; busy = false; channel = nil
+        deadline?.cancel(); deadline = nil
+        forgetMedia()
+        if uncertain { clearUnconfirmed = true; status = "TV clearing unconfirmed" }
+        else { status = "" }
         revokeGrants()
     }
     @discardableResult private func send(_ message: [String: Any]) -> Bool {
+        if let transport { return transport.isConnected() && transport.send(message) }
         guard let channel, channel.isConnected,
               let data = try? JSONSerialization.data(withJSONObject: message),
               let text = String(data: data, encoding: .utf8) else { return false }
@@ -248,23 +316,28 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
     func changeAspect() { framing = CastFraming(); updatePreview(); applyCrop() }
     func applyCrop() { stopSlideshow(); updatePreview(); if loadedForEpoch { castCurrent(manual: true) } }
     func castCurrent(manual: Bool = true) {
-        guard connected, !busy, let source = activeSource, let currentID else { return }
+        guard canCastCurrent, let source = activeSource, let currentID else { return }
         error = nil; busy = true; loadedForEpoch = false; epoch = UUID(); let run = epoch
         let savedAspect = aspect, savedFraming = framing
-        let knownPhoto = photo, knownMovie = selectedMovie
-        let file = files.first { $0.id == currentID }
-        Task { @MainActor in
+        let seconds = selectedMovie?.player.currentTime().seconds ?? 0
+        loadTask = Task { @MainActor in
+            defer { if self.epoch == run { self.loadTask = nil } }
             do {
                 let client = CompanionClient(connection: source.connection); defer { client.close() }
                 let caps = try await client.capabilities()
+                try Task.checkCancellation()
                 guard caps.features?.contains("castingV1") == true else { throw CastFailure("Casting unavailable on this server.") }
                 let location = try client.sourceLocation(CopyLocation(source: source.source, path: source.path))
                 let filesystem = FilesystemClient(connection: source.connection); defer { filesystem.close() }
                 let info = try await filesystem.resource(source: source.source, path: source.path)
+                try Task.checkCancellation()
                 guard let revision = info.revision, source.revision == nil || source.revision == revision else { throw APIError.conflict }
-                var image = knownPhoto
+                var image = self.photo
+                var file = self.files.first { $0.id == currentID }
+                let isAudio = file?.isAudio == true
                 if image == nil, let file, !BrowserMedia.isMedia(name: file.name, type: "") {
                     let content = try await file.load(); defer { content.release() }
+                    try Task.checkCancellation()
                     if case .image(_, let decoded) = content { image = decoded }
                 }
                 var query: [String: String] = [:]; let body: Data
@@ -277,94 +350,153 @@ final class CastCoordinator: NSObject, ObservableObject, @preconcurrency GCKSess
                 } else {
                     body = try JSONSerialization.data(withJSONObject: ["source":location.source,"path":location.path,"revision":revision])
                 }
-                let data = try await client.request("cast/sessions", method:"POST", body:body, query:query,
-                    headers:["Content-Type": image == nil ? "application/json" : "image/jpeg"])
+                let kind = image != nil ? "image" : (isAudio ? "audio" : "video")
+                image = nil; file = nil
+                try Task.checkCancellation()
+                // Let an issued grant request finish so Stop can revoke its result.
+                // Cancelling the outer preparation must not lose a newly issued ID.
+                let creation = Task { @MainActor in
+                    try await client.request("cast/sessions", method:"POST", body:body, query:query,
+                        headers:["Content-Type": kind == "image" ? "image/jpeg" : "application/json"])
+                }
+                let data = try await creation.value
                 let grant = try JSONDecoder().decode(CastGrant.self, from:data)
-                guard self.epoch == run, self.connected else { await self.revoke(source.connection, id:grant.id); return }
+                guard !Task.isCancelled, self.epoch == run, self.connected else {
+                    self.queueRevocation(source.connection, id: grant.id); return
+                }
                 self.grants.append((source.connection,grant.id))
                 guard let base = source.connection.unified.companionURL else { throw APIError.invalidURL }
                 // URLs resolve through the configured external base, not the phone-only LAN route.
                 let url = base.appendingPathComponent(String(grant.mediaPath.dropFirst()))
                 let revokeURL = base.appendingPathComponent(String(grant.revokePath.dropFirst()))
-                let requestID = UUID().uuidString; self.pendingLoad = requestID
-                let seconds = knownMovie?.player.currentTime().seconds ?? 0
+                let requestID = UUID().uuidString
                 var payload: [String: Any] = ["type":"load","url":url.absoluteString,"revokeUrl":revokeURL.absoluteString,
-                    "contentType":grant.contentType,"kind":image != nil ? "image" : (file?.isAudio == true ? "audio" : "video"),
+                    "contentType":grant.contentType,"kind":kind,
                     "position":seconds.isFinite ? seconds : 0,"requestId":requestID,"manual":manual]
                 if let path = grant.activityPath {
                     payload["activityUrl"] = base.appendingPathComponent(String(path.dropFirst())).absoluteString
                 }
-                guard self.send(payload) else { throw CastFailure("Receiver unavailable.") }
-                self.deadline?.cancel()
-                self.deadline = Task { @MainActor in
-                    try? await Task.sleep(for:.seconds(20))
-                    guard !Task.isCancelled, self.pendingLoad == requestID else { return }
-                    self.error = "Playback not confirmed."; self.stop()
-                }
+                try self.sendLoad(payload, requestID: requestID)
             } catch {
-                guard self.epoch == run else { return }
-                self.busy = false; self.error = error.localizedDescription
-                self.revokeGrants()
+                guard self.epoch == run, !Task.isCancelled else { return }
+                if self.remoteMayHaveMedia { self.stop() }
+                else { self.busy = false; self.revokeGrants() }
+                self.error = "Unable to start casting."
             }
         }
     }
+    // Shared by the grant preparation path and deterministic transport tests.
+    func sendLoad(_ payload: [String: Any], requestID: String) throws {
+        guard connected, currentID != nil, !needsClearRetry, pendingStop == nil else { throw CancellationError() }
+        pendingLoad = requestID; remoteMayHaveMedia = true; busy = true
+        guard send(payload) else { throw CastFailure("Receiver unavailable.") }
+        guard pendingLoad == requestID else { return }
+        deadline?.cancel()
+        deadline = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled, self.pendingLoad == requestID else { return }
+            self.stop(); self.error = "Playback not confirmed."
+        }
+    }
     func cast(_ channel: GCKGenericChannel, didReceiveTextMessage message: String, withNamespace protocolNamespace: String) {
-        guard let data = message.data(using:.utf8), let payload = try? JSONSerialization.jsonObject(with:data) as? [String:Any], let type = payload["type"] as? String else { return }
-        if type == "loaded", payload["requestId"] as? String == pendingLoad {
-            deadline?.cancel(); deadline = nil; pendingLoad = nil; busy = false; loadedForEpoch = true; status = "Casting"
+        guard self.channel === channel, protocolNamespace == Self.namespace,
+              let data = message.data(using: .utf8),
+              let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        receive(payload)
+    }
+    func receive(_ payload: [String: Any]) {
+        guard let type = payload["type"] as? String else { return }
+        if type == "loaded" {
+            guard let requestID = payload["requestId"] as? String, requestID == pendingLoad,
+                  remoteMayHaveMedia, pendingStop == nil, !clearUnconfirmed else { return }
+            deadline?.cancel(); deadline = nil; pendingLoad = nil
+            busy = false; loadedForEpoch = true; status = "Casting"
             pauseLocalPlayback()
-            if grants.count > 1 { let old = Array(grants.dropLast()); grants = Array(grants.suffix(1)); for (connection,id) in old { Task { await revoke(connection,id:id) } } }
+            if grants.count > 1 {
+                let old = Array(grants.dropLast()); grants = Array(grants.suffix(1))
+                for (connection, id) in old { queueRevocation(connection, id: id) }
+            }
             if slideshow { scheduleSlide() }
         } else if type == "status" {
+            guard remoteMayHaveMedia, loadedForEpoch, pendingStop == nil, !clearUnconfirmed else { return }
             playing = payload["playing"] as? Bool ?? false
-            position = max(0,payload["position"] as? Double ?? 0)
-            duration = max(0,payload["duration"] as? Double ?? 0)
+            position = max(0, payload["position"] as? Double ?? 0)
+            duration = max(0, payload["duration"] as? Double ?? 0)
             volume = payload["volume"] as? Double ?? volume
         } else if type == "cleared" {
             let acknowledged = payload["requestId"] as? String
-            guard pendingStop == nil || acknowledged == pendingStop else { return }
-            deadline?.cancel(); deadline = nil; pendingStop = nil; pendingLoad = nil
-            loadedForEpoch = false; busy = false; status = "TV cleared"; epoch = UUID()
-            stopSlideshow(); photo = nil; preview = nil; frames = [:]; aspect = .fit; framing = CastFraming()
+            if let pendingStop { guard acknowledged == pendingStop else { return } }
+            else { guard remoteMayHaveMedia, acknowledged == nil else { return } }
+            deadline?.cancel(); deadline = nil; pendingStop = nil
+            remoteMayHaveMedia = false; clearUnconfirmed = false
+            busy = false; clearingAfterConnect = false
+            forgetMedia(); status = "TV cleared"
             revokeGrants()
-            // Receiver displays the icon, then exits itself after two seconds.
-        } else if type == "error" { error = payload["message"] as? String ?? "Playback failed." }
+            // The acknowledged icon stays on the receiver for its existing two seconds.
+            // An SDK connection alone must not keep past media accessible.
+            if let channel { context?.sessionManager.currentCastSession?.remove(channel) }
+            channel = nil; sdkConnected = false
+        } else if type == "error" {
+            guard remoteMayHaveMedia, pendingStop == nil, !clearUnconfirmed else { return }
+            stop(); error = "Unable to play this file."
+        }
     }
     func retryClear() {
+        guard needsClearRetry else { return }
+        if !remoteMayHaveMedia && pendingStop == nil {
+            revokeGrants(); return
+        }
         if !connected, let lastDevice { clearingAfterConnect = true; connect(lastDevice) }
         else { stop() }
     }
     func stop() {
-        stopSlideshow(); epoch = UUID(); pendingLoad = nil; busy = true
-        let requestID = UUID().uuidString; pendingStop = requestID; status = "Clearing TV…"
+        guard pendingStop == nil || !busy else { return }
+        let shouldClear = connected || remoteMayHaveMedia || pendingStop != nil || clearUnconfirmed
+        deadline?.cancel(); deadline = nil; connectionAttempt.finish()
+        forgetMedia()
         revokeGrants()
-        let sent = send(["type":"clear","requestId":requestID])
-        deadline?.cancel()
+        guard shouldClear else {
+            busy = false; status = ""; endSession(); return
+        }
+        busy = true; clearUnconfirmed = false
+        let requestID = UUID().uuidString; pendingStop = requestID
+        status = "Clearing TV…"
+        let sent = send(["type": "clear", "requestId": requestID])
+        guard pendingStop == requestID else { return }
         deadline = Task { @MainActor in
-            if sent { try? await Task.sleep(for:.seconds(8)) }
+            if sent { try? await Task.sleep(for: .seconds(8)) }
             guard !Task.isCancelled, self.pendingStop == requestID else { return }
-            self.busy = false; self.status = "TV clearing unconfirmed"
-            _ = self.context?.sessionManager.endSessionAndStopCasting(true)
+            self.busy = false; self.clearUnconfirmed = true; self.status = "TV clearing unconfirmed"
+            self.endSession()
         }
     }
+    private func queueRevocation(_ connection: Connection, id: String) {
+        revocationsInFlight += 1
+        Task { await self.revoke(connection, id: id) }
+    }
     private func revoke(_ connection: Connection, id: String) async {
-        let client = CompanionClient(connection:connection); defer { client.close() }
-        do { _ = try await client.request("cast/sessions/"+id, method:"DELETE") }
+        defer {
+            revocationsInFlight -= 1
+            if revocationsInFlight == 0 && grants.isEmpty { revocationFailed = false }
+        }
+        let client = CompanionClient(connection: connection); defer { client.close() }
+        do { _ = try await client.request("cast/sessions/" + id, method: "DELETE") }
         catch {
-            self.error = "Playback access revocation unconfirmed."
-            if !grants.contains(where: { $0.0.id == connection.id && $0.1 == id }) { grants.append((connection,id)) }
+            revocationFailed = true
+            error = "Playback access revocation unconfirmed."
+            if !grants.contains(where: { $0.0.id == connection.id && $0.1 == id }) { grants.append((connection, id)) }
         }
     }
     private func revokeGrants() {
         let previous = grants; grants = []
-        for (connection,id) in previous { Task { await revoke(connection,id:id) } }
+        for (connection, id) in previous { queueRevocation(connection, id: id) }
     }
     func nextPhoto(_ direction: Int, manual: Bool = true) {
-        guard !busy, let currentID, let index = files.firstIndex(where:{$0.id == currentID}) else { return }
+        guard !busy, let owner = selectionOwner, let currentID, let index = files.firstIndex(where:{$0.id == currentID}) else { return }
         let candidates = direction > 0 ? Array(files.dropFirst(index+1)) : Array(files.prefix(index).reversed())
         guard let next = candidates.first(where:{$0.castSource != nil && UTType(filenameExtension:($0.name as NSString).pathExtension)?.conforms(to:.image) == true}) else { stopSlideshow(); return }
         let wasSlideshow = slideshow
-        select(next,in:files,content:nil)
+        select(next,in:files,content:nil,viewerID:owner)
         slideshow = wasSlideshow; castCurrent(manual:manual)
     }
     func toggleSlideshow() {

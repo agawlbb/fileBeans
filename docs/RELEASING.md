@@ -1,3 +1,31 @@
+## Photo cast privacy and zoom — source ready, app build pending
+
+Implementation only; no app build, release or server deployment was requested
+for this task. TestFlight72 does not contain these changes. A future app build
+and release require a fresh explicit request. The receiver protocol is unchanged.
+
+Fixed 16:9/4:3 frames can zoom out to contain the complete photo, centered with
+black bars, while retaining fill at zoom1, Reset, Fit and the existing rendition
+limits. Original image data is unchanged.
+
+Stop immediately forgets the selection, source, filename, cached photo/preview,
+crop settings and slideshow, cancels preparation and invalidates load callbacks.
+Late grant responses are revoked instead of loaded. Confirmed clearing removes
+the folder's Casting button even if the SDK connection still exists. Unconfirmed
+clearing/revocation retains generic cleanup controls without a file or recast
+action. A fresh selection must come from an open viewer.
+
+Closing the owning photo viewer also stops/clears its cast. Actual presentation
+dismissal is tracked separately from sheet closure and backgrounding; unrelated
+viewers do not stop the cast. Closing audio/video viewers retains active remote
+playback controls. The receiver's existing benign-icon acknowledgment/exit flow
+is retained. No polling or idle timers were added.
+
+Local Swift syntax/config/isolation and diff checks pass. Eight native lifecycle
+tests and additional geometry/rendering coverage are prepared, but native tests
+and physical-device acceptance have not run for this source. See TESTING.md.
+No task staging, generated build output or disposable artifact was created.
+
 ## Cast controls cleanup — TestFlight0.1.0(72) delivered
 
 The owner explicitly requested one app release. Build72 is delivered and

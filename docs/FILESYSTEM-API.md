@@ -707,6 +707,18 @@ file selection, unlocking or automatic resumption command.
 
 ### Sender controls
 
+Pending app build (after72): fixed16:9/4:3 photo frames allow zooming out to show
+the entire image with centered black bars. Reset remains fill; Fit is unchanged.
+Only the casting rendition changes. Stop immediately removes all media selection
+and preview state; confirmed clearing hides the folder's Casting control even
+while the SDK finishes disconnecting. Cleanup failures show generic Stop/Retry
+controls without a filename, preview or recast action. Closing the owning photo
+viewer also stops and clears its cast; closing Casting controls or an unrelated
+viewer does not. Audio/video can continue after their viewer closes. A fresh Cast
+selection must come from an open viewer. Pending loads/slideshows are cancelled,
+late grants revoked and stale load acknowledgments ignored. No additional idle
+work is introduced. These source changes are not installed in TestFlight72.
+
 The owner confirms video and audio casting work with build71 and the deployed
 receiver. TestFlight72 pauses local playback synchronously when either
 Cast icon opens the casting panel. The playback-position slider has elapsed/

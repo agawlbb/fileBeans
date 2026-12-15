@@ -47,7 +47,7 @@ struct FolderViewerFixture: View {
             }
             session = FolderViewerSession(files: files, selected: "first.png")
         }
-        .fullScreenCover(item: $session) { FolderViewer(session: $0) }
+        .folderViewer(session: $session)
     }
 }
 

@@ -10,14 +10,20 @@ struct CastFraming: Equatable {
     var x: CGFloat = 0.5
     var y: CGFloat = 0.5
 
+    static func minimumZoom(in size: CGSize, aspect: CastAspect) -> CGFloat {
+        guard let ratio = aspect.ratio, size.width > 0, size.height > 0 else { return 1 }
+        let imageRatio = size.width / size.height
+        return min(imageRatio / ratio, ratio / imageRatio)
+    }
+
     func rect(in size: CGSize, aspect: CastAspect) -> CGRect {
         guard let ratio = aspect.ratio else { return CGRect(origin: .zero, size: size) }
-        let scale = max(1, min(zoom, 8))
+        let scale = max(Self.minimumZoom(in: size, aspect: aspect), min(zoom, 8))
         var width = size.width, height = size.width / ratio
         if height > size.height { height = size.height; width = height * ratio }
         width /= scale; height /= scale
-        return CGRect(x: min(max(0, x * size.width - width / 2), size.width - width),
-                      y: min(max(0, y * size.height - height / 2), size.height - height),
+        return CGRect(x: width >= size.width ? (size.width - width) / 2 : min(max(0, x * size.width - width / 2), size.width - width),
+                      y: height >= size.height ? (size.height - height) / 2 : min(max(0, y * size.height - height / 2), size.height - height),
                       width: width, height: height)
     }
 }

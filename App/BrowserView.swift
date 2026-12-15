@@ -152,7 +152,7 @@ struct BrowserView: View {
             model.canCreateProtectedFolder = false
             Task { await reload() }
         }
-        .fullScreenCover(item: $viewer) { FolderViewer(session: $0) }
+        .folderViewer(session: $viewer)
         .sheet(item: $editingMedia) { context in MediaEditor(context: context) }
         .sheet(isPresented: $newTextFile) {
             if let parent, let repository = model.repository {
