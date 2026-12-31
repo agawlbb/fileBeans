@@ -1,5 +1,40 @@
 ## Video controls and fullscreen — TestFlight0.1.0(74) delivered
 
+
+## Pre-portal VPS API restored — December 31, 2026
+
+Finished and verified at the owner's explicit deployment request. Restored the
+exact previously deployed pre-portal image filebeans-api:d969ca0-protected-cast,
+image/digest sha256:6e4d99615ce6de1607c865f273aa6aecb3ae1e2783dea6dee8e977950a021b27.
+The running /filebeans SHA-256 again matches the recorded original:
+ad4450213211b36585b4f0d1f4a613c33a796240fa2fc2c8af9d6ae2bb75c379.
+No build, schema migration or new API behavior was introduced. The contained
+broker, supervisor, rclone and gocryptfs hashes match the replaced image.
+
+Only the VPS companion service was recreated using the four existing Compose
+files, the tracked contained-vaults overlay, --no-build --pull never --no-deps.
+Container e3e5243718b1 started 2026-12-31T14:18:14.094902291Z; zero restarts/OOM.
+HostConfig, mounts, entrypoint, command and environment match the previous
+container. The other 14 container IDs/start times/restart counts stayed unchanged.
+PHP client, frontend, Caddy receiver overrides, Pi and media worker were preserved.
+
+Idle preflight found no active file jobs, pending original backups or media/tool
+processes. Two existing archive attention records remain untouched. Existing
+archive drain guarded the cutover and was removed. Restarting the contained
+broker relocked the two protected folders; unlocking remains an owner app action.
+No explicit lock/unlock request or production file mutation was performed.
+
+Existing VPS/Pi source/capabilities checks return 200; the deployed PHP gateway
+returns 200 for VPS source and root listing. The rejected /v1/browser/events
+endpoint now returns 404. Public companion capabilities still require API auth
+(401); the PHP client requires website login (302); the current public Cast
+receiver script returns 200. No authenticated browser playback claim is made.
+
+Removed the unused filebeans-api:89594c2-web image after verifying no remaining
+container references. Exact /opt/services/filebeans/.contained-vaults.pre-web.next
+and /opt/services/filebeans/media-runtime/drain are absent. No source copies,
+export bundles, scripts or reports retained. No deployment or app build pending.
+
 Requested release finished and verified December31,2026.
 Source1da26e2d70f1c2e3ecf61bc44647f64ae7ff2456
 adds dismissible video controls, three-second playing inactivity hiding, a two-second

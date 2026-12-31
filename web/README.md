@@ -68,3 +68,8 @@ routes. All running containers were left unchanged. In particular, the existing
 FileBeans API was already running image filebeans-api:89594c2-web; this frontend
 rollout did not roll back or replace it. Browser playback/codecs remain a manual
 acceptance check. See vps_admin/RUNBOOK.md for deployment and cleanup evidence.
+
+A subsequent explicit deployment on December 31 restored the VPS FileBeans
+container to its exact pre-portal image, filebeans-api:d969ca0-protected-cast.
+The PHP client remained deployed and its gateway source/listing checks still pass;
+the rejected browser-events endpoint now returns 404. See docs/RELEASING.md.
