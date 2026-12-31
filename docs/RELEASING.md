@@ -26,10 +26,14 @@ The November extraction notes say an existing user-supplied recovery-key file
 was preserved but give no path. Filename/size checks of accessible shared storage
 and Home Assistant config did not locate it; this is not evidence that it is
 absent from all Pi app-private storage. No plaintext recovery file was deleted.
-Automatic approval rejected the Terminal app `/token` read as a possible
-unintended authentication-material source; that route was not retried or
-bypassed. Additional private-storage inspection remains blocked pending approved
-access. The historical statement must not be treated as proof of a current file.
+Automatic approval initially rejected the Terminal app `/token` read as a possible
+unintended authentication-material source. The owner then explicitly approved
+normal Terminal session access. The endpoint returned an empty token, with no
+credential displayed or saved, but the connector did not provide a usable
+WebSocket terminal session and the pending request was stopped. Additional
+private-storage inspection remains unverified because that session is unavailable,
+not because owner approval is missing. The historical statement must not be
+treated as proof of a current file.
 
 Validation: two Python migration tests and focused Go vault/protection tests
 pass. Real gocryptfs 2.6.1 FUSE tests pass for a new key-free vault, independent
@@ -45,8 +49,10 @@ Task test container, `.build/key-storage-check`, its
 removed. Live metadata containers and `.keyless-config-*` temporaries are absent.
 VM has 111 GiB free disk/about 9 GiB available memory. No disposable artifact is
 retained. Remaining: explicitly requested VPS/Pi server rollout to prevent future
-key-bearing configs, plus approved access to resolve the historical plaintext
-key-file claim. No mobile app build is needed.
+key-bearing configs, plus a working Pi private-storage session to resolve the
+historical plaintext key-file claim. No mobile app build is needed. The owner
+approved the shared status-register update; it was committed and pushed in
+vm-laptop as `4f8b143`.
 
 ## Video controls and fullscreen — TestFlight0.1.0(74) delivered
 
