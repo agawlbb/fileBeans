@@ -1,0 +1,6 @@
+{
+  "servers": {
+    "vps": {"name": "VPS", "url": "https://files.example.com/companion", "token": "EXISTING_VPS_API_TOKEN"},
+    "pi": {"name": "Pi", "url": "https://files.example.com/pi/companion", "token": "EXISTING_PI_API_TOKEN"}
+  }
+}

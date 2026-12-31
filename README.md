@@ -1,5 +1,8 @@
 # fileBeans
 
+The [PHP client](web/README.md) runs in the existing shared frontend and uses the
+existing FileBeans APIs for browsing, file operations and media playback.
+
 A native iPhone and iPad client backed by the fileBeans filesystem API.
 
 Name is the default browser sort. Choose Last Modified for newest first; choose it again for oldest first. Folders stay first, and the selected order is remembered.

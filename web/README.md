@@ -1,0 +1,59 @@
+# fileBeans PHP client
+
+This directory supplies a PHP client for the existing shared frontend at
+`https://joe.coffeybean.com/filebeans/`. PHP runs in the frontend container,
+not the FileBeans container. The FileBeans API, container definitions and native
+app are unchanged.
+
+The client uses the existing VPS/Pi APIs for source and folder browsing,
+thumbnails, original-file downloads and media playback, folder creation, rename,
+uploads, copy/move jobs and Trash. Connected Google Drive uses the existing Drive
+APIs and their permissions. Browser-supported audio, video and images open using
+original bytes; other files can be downloaded. No transcoding is added.
+
+Folder listings are used directly. Unlocked folders look like ordinary folders;
+locked folders are absent. There are no protection controls, inventories, status
+notifications or event subscriptions. An unavailable folder returns to its parent
+on the next listing request. Navigation, Refresh and returning to the tab request
+current listings; an idle tab sends no polling or heartbeat requests. Transfer
+progress updates on Refresh or opening Transfers. Existing activity calls are
+used for navigation and active media interaction/playback, not idle tabs.
+
+PHP reuses the website's current Firebase session and CSRF helpers. Existing API
+credentials stay in private frontend configuration and never enter browser code,
+storage or media URLs. PHP forwards only the existing routes the client needs,
+including original-byte streams with Range and HEAD support. It does not expose
+the protection or vault management APIs. Existing API authorization and read-lease
+behavior remain authoritative.
+
+## Hosting
+
+For an explicitly requested deployment, publish this directory to
+`/opt/services/filebeans/web` and apply the shared-frontend
+`compose.filebeans.yaml` overlay tracked in `vps_admin`. Add the existing VPS/Pi
+API URLs and credentials to the frontend's private `filebeans.json`, following
+`config.example.json`. Its private-directory mount supplies
+`/run/site-private/filebeans.json`; never put real credentials in Git.
+
+Use `caFile` in a server configuration when its existing connection requires a
+private CA; the path must be available inside the PHP frontend. Do not disable
+TLS verification. No FileBeans API image, Pi image, mobile build, event route or
+new service is required. Deployment is a separate authorized operation.
+
+## Verification
+
+Run through VM development:
+
+```sh
+php -l web/backend.php
+php -l web/api.php
+php -l web/index.php
+node --check web/app.js
+python3 scripts/test-web-proxy.py
+node scripts/test-web-interface.mjs
+```
+
+The local tests use disposable auth/API fixtures without production credentials
+or storage. They cover PHP forwarding and client interactions, including folder
+visibility through ordinary listings without protection notifications. Actual
+browser codec playback and live VPS/Pi access remain deployment acceptance checks.

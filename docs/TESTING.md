@@ -1683,3 +1683,27 @@ The reviewed result artifact16327238314 was removed; no result bundle or IPA
 was saved on the VM. Publication status is recorded in RELEASING.md.
 Physical Chromecast playback, privacy and idle-traffic acceptance remain manual;
 these tests establish app startup behavior, not television firmware behavior.
+
+
+## PHP frontend client (December 31, 2026)
+
+The replacement client runs only in the existing PHP frontend; the FileBeans
+container, existing APIs and native app match the pre-portal baseline 534adf4.
+Run `python3 scripts/test-web-proxy.py` and
+`node scripts/test-web-interface.mjs` through VM development, plus PHP syntax
+checks for web/*.php and `node --check web/app.js`.
+
+Fixtures cover existing website authentication/CSRF, private credential
+forwarding, original-byte Range/HEAD/download responses, VPS/Pi selection,
+folder operations, interrupted upload resume, cross-server copy/move requests, Trash and Drive
+permissions. Pending multi-file deletion remains bound to its original server
+when navigation changes. Folder visibility changes only through ordinary API listings:
+locked folders are absent, unlocked folders render normally, and a newly
+unavailable current folder clears its contents/media and returns to its parent
+without a protection message. Idle clients create no requests and never call
+protection/vault inventory or event APIs. The PHP gateway rejects those routes.
+
+The hosting integration uses vps_admin's existing auth and routing fixtures.
+Actual Windows browser codecs and live VPS/Pi access require an explicitly
+requested frontend deployment; local fixtures do not establish those results.
+No FileBeans API image, Pi image or mobile app build is required.
