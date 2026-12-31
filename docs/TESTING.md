@@ -1743,5 +1743,10 @@ and the existing client fixture pass. The client fixture covers:
 
 The remaining existing file-operation/upload-resume/cross-server/permission and
 protection-visibility cases also pass. These checks use local fixtures, not real
-browser codec playback or production data. Changes are source-only pending an
-explicit frontend deployment; no FileBeans container or native app was changed.
+browser codec playback or production data. Source 88697ca was deployed to the existing frontend on December 31, 2026 at
+14:50 UTC. All four runtime hashes match in the running PHP container. Live gateway
+VPS/Pi source, root-listing and managed-Trash GETs pass (200), the unused activity
+route is blocked, portal/API/assets require website login (302), and sign-in is
+200. Frontend remains healthy; all 15 container IDs/start times/images/restart
+counts are unchanged. Exact /opt/services/filebeans/.frontend-88697ca staging is
+absent; VPS 31 GiB free. No FileBeans container or native app changes were made.

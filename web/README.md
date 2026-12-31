@@ -79,11 +79,16 @@ container to its exact pre-portal image, filebeans-api:d969ca0-protected-cast.
 The PHP client remained deployed and its gateway source/listing checks still pass;
 the rejected browser-events endpoint now returns 404. See docs/RELEASING.md.
 
-## Pending frontend corrections
+## Frontend corrections deployed — December 31, 2026
 
 The separate Trash entry, clickable icons/thumbnails and removal of the playback
-activity dependency are implemented and locally verified, but not deployed.
+activity dependency from 88697ca were deployed at the owner’s request on
+December 31, 2026 at 14:50 UTC. All four runtime hashes match the source.
 The existing client fixture now rejects activity requests while protected folders
 are locked, covering the previously missed playback failure. The gateway also
 rejects the unused dataset-activity route. No API/container or native app changes
-are included; deployment requires a separate explicit request.
+are included. All 15 containers retained their IDs/start times/images/restart
+counts. Live gateway VPS/Pi source, root-listing and Trash checks pass (200);
+website login guards remain in place. The frontend is healthy, staging is removed,
+and no deployment or app build remains pending for these corrections. Existing
+manual-lock behavior was not changed. Real browser codec playback remains manual.
