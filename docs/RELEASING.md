@@ -1,3 +1,40 @@
+## Video controls and fullscreen — TestFlight0.1.0(74) delivered
+
+Requested release finished and verified December31,2026.
+Source1da26e2d70f1c2e3ecf61bc44647f64ae7ff2456
+adds dismissible video controls, three-second playing inactivity hiding, a two-second
+fullscreen exit tap window, and no Cast button in fullscreen for any media type.
+Existing Joe internal TestFlight audience remains unchanged. No server deployment.
+
+Signed [52934482775](https://github.com/agawlbb/fileBeans/actions/runs/52934482775)
+passed on standard xcode-27, including temporary signing credential cleanup.
+Native [52934478827](https://github.com/agawlbb/fileBeans/actions/runs/52934478827)
+passes243 unit+13 UI tests:256 unique cases/executions, zero failures/errors or
+retries, including all9 VideoControlsTests. Immutable tag testflight/0.1.0-74.
+Exact retained [upload52938594508](https://github.com/agawlbb/fileBeans/actions/runs/52938594508)
+passed on standard xcode-27 after the passing native gate, including retained IPA
+identity/checksum verification and temporary runner credential cleanup.
+
+Read-only512MiB/no-swap/oneCPU/PIDs64 in-memory inspection confirms version0.1.0,
+build74, all three bundle/profile identities, distribution entitlement, app
+signature command/resources, Cast linkage, URL/Bonjour declarations, encryption
+false and absence of DEBUG playback probes. No local package was saved.
+Signed artifact18315924747 ZIP8052282 bytes, SHA256
+7afeff00d3592d25053bdef999fc7e9f4dd9b67f7bba97fb9fc69fda11a0f27c.
+IPA8315577 bytes, SHA256
+05c37aabdb2aa6f7183c82943583a9093c8b79b63591ae3156e96d74a25d581e.
+Independent Apple reads confirm buildbac6f7da-2a1f-4c12-b192-29043e4dbfcc is
+VALID/not expired/IN_BETA_TESTING, usesNonExemptEncryption false, autoNotifyEnabled
+true and present in the existing Joe internal group. No new testers, public
+submission or server deployment. Physical-device gesture acceptance remains manual.
+
+Signed18315924747 and reviewed simulator18318502070 artifacts are deleted; all
+three task runs retain zero artifacts. No local IPA, result bundle, logs or scratch
+saved. Read-only inspection/results/log-check containers are removed. VM111GiB free
+and8076MiB available RAM after cleanup. Source/tag/release records are pushed.
+No app build/release or deployment remains pending for these changes. Future app
+releases and server deployments require fresh explicit requests.
+
 ## Cast file clearing and photo zoom — TestFlight0.1.0(73) and receiver delivered
 
 The owner explicitly requested this receiver deployment and one app release.

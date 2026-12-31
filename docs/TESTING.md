@@ -1,4 +1,4 @@
-## Video controls and fullscreen taps — Apple validation pending
+## Video controls and fullscreen taps — native validation passed
 
 The video viewer now owns playback controls and their visibility. Surface taps
 toggle controls while playing or paused; playing controls hide after three seconds
@@ -11,13 +11,23 @@ in fullscreen for video, audio and photos, and returns on exit when available.
 VideoControlsTests covers visibility deadlines, pause/resume, scrubbing, manual
 dismissal, fullscreen timing boundaries and gesture resets. FolderViewerGestureTests
 adds visibility/paused-dismissal and Cast visibility cases and updates the existing
-decoding/item-identity check to use two fullscreen surface taps. These Apple tests
-have not been run for this change. Local source/config/isolation validation passes
-for 112 Swift files; syntax parsing does not compile or typecheck Apple code.
+decoding/item-identity check to use two fullscreen surface taps. Native validation
+[52934478827](https://github.com/agawlbb/fileBeans/actions/runs/52934478827) passes
+243 unit and13 UI tests:256 unique cases/executions, all first attempts with zero
+failures/errors. All9 VideoControlsTests pass. Source1da26e2, immutable tag
+testflight/0.1.0-74. Local112-Swift source/config/isolation and diff checks pass.
 
-Apple compilation, simulator execution and a new app build/release remain pending
-an explicit request. No server change or deployment is needed. No build, release,
-deployment or disposable task artifact was created for this source change.
+Signed Release52934482775 passes, including credential cleanup and independent
+bounded in-memory IPA identity/profile/checksum/DEBUG-absence inspection. Exact
+retained upload52938594508 passes after the explicit release request. Apple build
+bac6f7da-2a1f-4c12-b192-29043e4dbfcc is VALID/not expired/IN_BETA_TESTING and in the
+existing Joe group with auto-notify enabled. TestFlight0.1.0(74) is delivered.
+No server change or deployment is needed. Physical-device gesture acceptance
+remains manual; simulator results do not claim physical testing.
+
+Reviewed simulator18318502070 and delivered signed18315924747 artifacts are
+deleted; all three task runs retain zero artifacts. Bounded in-memory inspection
+containers are removed; no local package, result bundle or raw log was saved.
 
 ## Cast file clearing and photo zoom — native validation passed
 
