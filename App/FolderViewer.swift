@@ -286,6 +286,12 @@ struct FolderViewer: View {
     @State private var fullScreen = false
     @State private var showingCast = false
 
+    private var selectedVideo: Bool {
+        if let content = cache.contents[selected], case .movie(let movie) = content { return !movie.isAudio }
+        guard let file = session.files.first(where: { $0.id == selected }) else { return false }
+        return !file.isAudio && UTType(filenameExtension: (file.name as NSString).pathExtension)?.conforms(to: .movie) == true
+    }
+
     private func updateScreenAwake() {
         let media = session.files.first(where: { $0.id == selected })?.canPrefetch == true
         MediaScreenAwake.update(wakeID, enabled: visible && scenePhase == .active && media)
@@ -318,7 +324,7 @@ struct FolderViewer: View {
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded {
             fullScreen = false
-        }, including: fullScreen ? .all : .subviews)
+        }, including: fullScreen && !selectedVideo ? .all : .subviews)
         .onAppear { visible = true; if cache.selectedID == nil { cache.select(selected) }; updateScreenAwake() }
         .onChange(of: selected) { _, id in if cache.selectedID != id { cache.select(id) }; updateScreenAwake() }
         .onReceive(cache.$selectedID.compactMap { $0 }) { id in if selected != id { selected = id } }
@@ -340,7 +346,7 @@ struct FolderViewer: View {
         }
         .sheet(isPresented: $showingCast) { CastPanel() }
         .overlay(alignment: .bottomTrailing) {
-            if let file = session.files.first(where: { $0.id == selected }), file.castSource != nil {
+            if !fullScreen, let file = session.files.first(where: { $0.id == selected }), file.castSource != nil {
                 Button("Cast", systemImage: "tv") {
                     CastCoordinator.shared.pauseLocalPlayback(content: cache.contents[file.id])
                     CastCoordinator.shared.select(file, in: session.files, content: cache.contents[file.id], viewerID: session.id)

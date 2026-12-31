@@ -29,12 +29,66 @@ final class FolderViewerGestureTests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [moving], timeout: 10), .completed,
                            "Full screen must keep the same item attached and decoding: \(probe.label)")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+            XCTAssertFalse(app.buttons["Full Screen"].exists, "First surface tap must stay fullscreen")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
             XCTAssertTrue(app.buttons["Full Screen"].waitForExistence(timeout: 5))
             XCTAssertEqual(playbackValue("item", probe: probe), item)
             XCTAssertEqual(playbackValue("attached", probe: probe), "true")
         }
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Open Viewer"].waitForExistence(timeout: 5))
+    }
+
+    func testVideoControlsHideWhilePlayingAndCanBeDismissedWhilePaused() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--folder-viewer-gesture-test", "--folder-viewer-video-test"]
+        app.launch()
+        app.buttons["Open Viewer"].tap()
+        let pause = app.buttons["Pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 15))
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            !app.buttons["Pause"].exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 6), .completed)
+        let surface = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        surface.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 2))
+        pause.tap()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 2))
+        surface.tap()
+        XCTAssertFalse(app.buttons["Play"].exists)
+        surface.tap()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 2))
+        let probe = app.staticTexts["Playback Probe"]
+        let paused = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.playbackValue("rate", probe: probe).flatMap(Float.init) == 0
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [paused], timeout: 2), .completed)
+    }
+
+    func testCastButtonIsHiddenInFullscreenForEveryMediaType() {
+        for arguments in [[], ["--folder-viewer-video-test"], ["--folder-viewer-audio-test"]] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--folder-viewer-gesture-test", "--folder-viewer-cast-test"] + arguments
+            app.launch()
+            app.buttons["Open Viewer"].tap()
+            XCTAssertTrue(app.buttons["Cast"].waitForExistence(timeout: 15))
+            if arguments.contains("--folder-viewer-video-test") {
+                XCTAssertTrue(app.staticTexts["Playback Probe"].waitForExistence(timeout: 15))
+            }
+            app.buttons["Full Screen"].tap()
+            XCTAssertFalse(app.buttons["Cast"].exists)
+            let surface = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+            surface.tap()
+            if arguments.contains("--folder-viewer-video-test") {
+                XCTAssertFalse(app.buttons["Full Screen"].exists)
+                XCTAssertFalse(app.buttons["Cast"].exists)
+                surface.tap()
+            }
+            XCTAssertTrue(app.buttons["Cast"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
     }
 
     func testLaunchURIOnlyOpensApp() throws {

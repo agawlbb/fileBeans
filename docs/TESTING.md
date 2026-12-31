@@ -1,3 +1,24 @@
+## Video controls and fullscreen taps — Apple validation pending
+
+The video viewer now owns playback controls and their visibility. Surface taps
+toggle controls while playing or paused; playing controls hide after three seconds
+without interaction. Scrubbing suspends hiding, and control actions reset the
+deadline. In fullscreen, the first surface tap toggles controls immediately and
+another within two seconds (inclusive) exits. Control actions clear that exit
+window. Fullscreen entry/exit keeps the player and item attached. Cast is hidden
+in fullscreen for video, audio and photos, and returns on exit when available.
+
+VideoControlsTests covers visibility deadlines, pause/resume, scrubbing, manual
+dismissal, fullscreen timing boundaries and gesture resets. FolderViewerGestureTests
+adds visibility/paused-dismissal and Cast visibility cases and updates the existing
+decoding/item-identity check to use two fullscreen surface taps. These Apple tests
+have not been run for this change. Local source/config/isolation validation passes
+for 112 Swift files; syntax parsing does not compile or typecheck Apple code.
+
+Apple compilation, simulator execution and a new app build/release remain pending
+an explicit request. No server change or deployment is needed. No build, release,
+deployment or disposable task artifact was created for this source change.
+
 ## Cast file clearing and photo zoom — native validation passed
 
 App source771b4b5685cb29f71879d0fb958e7c99e097707a, tag testflight/0.1.0-73.

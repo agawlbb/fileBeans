@@ -637,11 +637,9 @@ struct MovieView: View {
     @State private var error = false
     @State private var failureDetails = ""
     var body: some View {
-        // VideoPlayer has no separate native full-screen presentation. The
-        // folder viewer's single control expands this existing surface.
         Group {
             if movie.isAudio { AudioPlaybackView(movie: movie) }
-            else { VideoPlayer(player: player) }
+            else { VideoPlaybackView(player: player, fullScreen: fullScreen, exitFullScreen: exitFullScreen) }
         }
             .background(Color.black.ignoresSafeArea())
             .ignoresSafeArea(.container, edges: fullScreen ? .all : [])
@@ -666,15 +664,6 @@ struct MovieView: View {
             }
             .alert("Unable to Play", isPresented: $error) { Button("OK") { dismiss() } } message: {
                 Text("Playback failed.\n\n\(failureDetails)")
-            }
-            // AVKit may consume taps before a parent SwiftUI gesture sees
-            // them. A full-screen-only surface gives the exit gesture a
-            // stable target without changing the attached player.
-            .overlay {
-                if fullScreen && !movie.isAudio {
-                    Color.clear.contentShape(Rectangle())
-                        .onTapGesture(perform: exitFullScreen)
-                }
             }
             #if DEBUG
             .overlay(alignment: .bottomLeading) {
