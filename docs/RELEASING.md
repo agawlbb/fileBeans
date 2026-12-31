@@ -3730,3 +3730,48 @@ init/server processes, with no encoder child. The prepared status helper, bounde
 VPS `.filename-deploy` mount and `.filename-deploy.ext4` backing were removed;
 all exact staging paths and deployment drain checked absent. Deployment and
 redundant-copy deletion are finished and verified; no mobile build is needed.
+
+
+## Source selector and immediate Lock deployed — December 31, 2026
+
+Owner-requested deployment finished and verified. Frontend source 0fac807
+(index.php/app.js) and API/broker source dd4a371 are live on VPS and Pi.
+Only the FileBeans container was recreated on VPS; the other 14 containers
+retain their identities/start times/images/restart counts. Entire FileBeans
+HostConfig, mounts, environment, entrypoint and command match the previous runtime.
+The frontend remains healthy; deployed selector file hashes match source.
+
+VPS image filebeans-api:dd4a371-immediate-lock has manifest
+sha256:3b102c62e8baf6c2e2ebdf5b63204557e9abbc601e90985bdad09b434f5ccffc.
+Container ccb73dc3b5a0 started at 16:01:18 UTC, with zero restarts/OOM events.
+Live API SHA-256 is a52346345323d2b67a9a76c6638171d9c6459fdd65d30b91125400884ad20f5b;
+broker SHA-256 is bba00b7ce5377b1af22f45a971fd0ac30ee2b90d7ee31495c736107a98771dad.
+Pi app 0.1.8 was force-repulled through the existing Supervisor connection from
+manifest sha256:e6b0767cef118466666a9f68cf7050506bd1df9587cbd5ed5739f2f1815543a8.
+Supervisor completed the reinstall; the app started at 16:02:30 UTC and reports
+its existing 512 MiB/no-swap/one-CPU/128-process limits. No on-Pi compilation,
+new credential, SSH expansion or native app build was used.
+
+Configured VPS/Pi capabilities, sources and root-listing GETs pass (200).
+A Lock request through each server returns 200 with both members locked
+(244/246 ms respectively); no Unlock or production file mutation was used.
+Browser protection routes remain excluded, portal/API/JavaScript require login
+(302), and the existing signin.php returns 200. Held-file and reader-lease
+behavior was verified with synthetic FUSE/race tests before deployment;
+production checks do not simulate active protected transfers or browser codecs.
+
+Both images were built on VM-laptop using bounded deployment and builder
+filesystems. An initial VPS readiness probe depended on a Python module absent
+from the minimal runtime; that attempt was rolled back, the probe was corrected
+to use the existing socket module, and the replacement passed live checks.
+The VPS image was streamed into Docker without a retained transfer archive.
+The temporary registry stage enforced a 128 MiB write ceiling and was removed.
+
+Superseded VPS d969ca0 image and obsolete Pi manifests/three unreferenced blobs
+were removed after reference checks. The current registry has eight blobs totaling
+121,374,027 bytes. Prior /opt/services/filebeans/.web-deploy-89594c2 staging and
+/opt/vps/caddy/conf/.lock-registry-dd4a371 are absent. VM .build/web-deploy,
+.build/web-builder, both 8 GiB backings, loop mounts/device nodes, contexts,
+exports, caches, copied tools and the prior storage helper/control file were
+removed. Shared builder state restored and worker stopped; VM 111 GiB and VPS
+31 GiB free. No disposable artifact, deployment or app build remains pending.

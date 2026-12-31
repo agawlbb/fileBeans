@@ -8,7 +8,7 @@ app are unchanged.
 The interface has one Source selector with Pi, VPS and Drive. Copy/move uses
 the same three destination choices. Pi and VPS route to their existing local
 filesystem scopes; Drive uses the existing VPS Drive connection internally.
-The default remains VPS. This selector change is prepared but not deployed.
+The default remains VPS. This selector was deployed on December 31, 2026 (source 0fac807).
 
 The client uses the existing VPS/Pi APIs for source and folder browsing,
 thumbnails, original-file downloads and media playback, folder creation, rename,
@@ -97,3 +97,11 @@ counts. Live gateway VPS/Pi source, root-listing and Trash checks pass (200);
 website login guards remain in place. The frontend is healthy, staging is removed,
 and no deployment or app build remains pending for these corrections. Existing
 manual-lock behavior was not changed. Real browser codec playback remains manual.
+
+
+The single Pi/VPS/Drive selector from 0fac807 was deployed on December 31,
+2026. Its two runtime hashes match source; existing login guards and both
+configured server connections pass. The separate dd4a371 immediate-Lock API/broker
+change was deployed to VPS and Pi in the same requested rollout. See
+[the release record](../docs/RELEASING.md#source-selector-and-immediate-lock-deployed--december-31-2026).
+No deployment or app build remains pending for these changes.

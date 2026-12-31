@@ -1780,3 +1780,19 @@ ordinary-file reads continue, and unlocks fresh mounts while old descriptors
 remain open. Existing folder lifecycle coverage checks normal automatic closure.
 These use synthetic data only. Server/broker deployment remains pending an
 explicit request; the native app and API shapes are unchanged.
+
+
+## Source selector and immediate Lock deployed — December 31, 2026
+
+Source 0fac807 frontend files match their live hashes. VPS API/broker dd4a371
+hashes match the prepared binaries; runtime policy and 14 other containers are
+unchanged. Pi Supervisor completed the prepared-image repull and the app started
+with its existing limits. Both configured connections pass capabilities, sources
+and root-listing GETs. Lock through each server returns 200 with both members
+locked (244/246 ms). Browser protection routes remain excluded, login guards
+return 302 and signin.php returns 200. No Unlock or production file mutation was
+used; held-handle behavior remains covered by the synthetic tests above.
+Deployment staging, superseded images/registry entries and VM scratch are removed.
+See [the release record](RELEASING.md#source-selector-and-immediate-lock-deployed--december-31-2026)
+for image identities, rollout and cleanup details. Browser codec playback remains
+manual acceptance; no deployment or app build is pending for these changes.
