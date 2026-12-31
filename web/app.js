@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
-const state = {server: $('server').value, source: '', path: '/', crumbs: [], entries: [], selected: new Set(), trash: false, page: '', generation: 0, serverGeneration: 0, capabilities: {}, scopes: [], media: null, upload: null};
+const state = {choice: $('source').value, server: '', source: '', path: '/', crumbs: [], entries: [], selected: new Set(), trash: false, page: '', generation: 0, serverGeneration: 0, capabilities: {}, scopes: [], media: null, upload: null};
 const folderType = 'application/vnd.google-apps.folder';
 const uid = () => crypto.randomUUID();
 const isFolder = item => item.type === 'directory';
@@ -48,6 +48,14 @@ async function sources(server) {
   const scopes = listing.scopes.map(scope => ({...scope, id: scope.name, label: scope.name}));
   if (capabilities.driveConnected) scopes.push({id: 'drive', label: 'Google Drive', permissions: {view: true, download: true, modify: capabilities.driveWriteAccess, create: capabilities.driveWriteAccess, delete: capabilities.driveWriteAccess}});
   return {scopes, capabilities};
+}
+async function sourceConnection(choice) {
+  const server = {pi: 'pi', vps: 'vps', drive: 'vps'}[choice];
+  if (!server) throw new Error('Source unavailable');
+  const result = await sources(server);
+  const scope = result.scopes.find(scope => choice === 'drive' ? scope.id === 'drive' : scope.id !== 'drive');
+  if (!scope) throw new Error('Source unavailable');
+  return {...result, server, scope};
 }
 function sourcePermissions() { return state.scopes.find(scope => scope.id === state.source)?.permissions || {}; }
 function withoutManagedTrash(entries, source, scopes) {
@@ -152,19 +160,14 @@ async function navigate(path, crumbs) {
   await loadEntries();
 }
 async function changeSource() {
-  state.source = $('source').value;
-  const root = state.source === 'drive' ? '@drive' : state.scopes.find(scope => scope.id === state.source)?.scope || '/';
-  await navigate(root, [{name: $('source').selectedOptions[0]?.textContent || state.source, path: root}]);
-}
-async function changeServer() {
   const generation = ++state.serverGeneration;
   clearPreview(); state.generation++; state.entries = []; state.selected.clear(); state.crumbs = []; state.page = ''; state.source = ''; state.scopes = []; render(); breadcrumbs(); $('job-list').replaceChildren();
-  const server = $('server').value;
-  state.server = server; $('source').replaceChildren();
-  const result = await sources(server); if (generation !== state.serverGeneration) return;
+  state.choice = $('source').value;
+  const result = await sourceConnection(state.choice); if (generation !== state.serverGeneration) return;
+  state.server = result.server; state.source = result.scope.id;
   state.scopes = result.scopes; state.capabilities = result.capabilities;
-  for (const scope of result.scopes) option($('source'), scope.id, scope.label);
-  if (result.scopes.length) await changeSource();
+  const root = state.source === 'drive' ? '@drive' : result.scope.scope || '/';
+  await navigate(root, [{name: $('source').selectedOptions[0]?.textContent || state.choice, path: root}]);
   if (!$('jobs').hidden) await loadJobs();
 }
 function thumbnailURL(item) {
@@ -238,27 +241,23 @@ async function transfer(operation) {
   destination = {operation, items: selectedItems(), originServer: state.server, originSource: state.source, server: state.server, source: state.source, path: state.source === 'drive' ? 'root' : '/', crumbs: [], generation: 0};
   if (!destination.items.length) return;
   $('destination-title').textContent = operation === 'move' ? 'Move to' : 'Copy to';
-  $('destination-server').replaceChildren(...[...$('server').options].map(item => item.cloneNode(true)));
-  $('destination-server').value = state.server;
-  $('destination').showModal(); await destinationServer();
-}
-async function destinationServer() {
-  const d = destination; if (!d) return;
-  const generation = ++d.generation;
-  d.server = $('destination-server').value;
-  $('destination-confirm').disabled = true; $('destination-list').replaceChildren(); $('destination-breadcrumbs').replaceChildren(); $('destination-source').replaceChildren();
-  const result = await sources(d.server); if (d !== destination || generation !== d.generation) return;
-  d.capabilities = result.capabilities; d.scopes = result.scopes;
-  $('destination-source').replaceChildren();
-  for (const scope of result.scopes.filter(scope => scope.permissions.create)) option($('destination-source'), scope.id, scope.label);
-  if (result.scopes.some(scope => scope.id === d.originSource && scope.permissions.create)) $('destination-source').value = d.originSource;
-  await destinationSource();
+  $('destination-source').replaceChildren(...[...$('source').options].map(item => item.cloneNode(true)));
+  $('destination-source').value = state.choice;
+  $('destination').showModal(); await destinationSource();
 }
 async function destinationSource() {
   const d = destination; if (!d) return;
-  d.source = $('destination-source').value;
-  d.path = d.source === 'drive' ? 'root' : d.scopes.find(scope => scope.id === d.source)?.scope || '/'; d.crumbs = [{name: $('destination-source').selectedOptions[0]?.textContent || '/', path: d.path}];
-  await destinationFolders();
+  const generation = ++d.generation;
+  d.source = '';
+  $('destination-confirm').disabled = true; $('destination-error').textContent = ''; $('destination-list').replaceChildren(); $('destination-breadcrumbs').replaceChildren();
+  try {
+    const result = await sourceConnection($('destination-source').value);
+    if (d !== destination || generation !== d.generation) return;
+    if (!result.scope.permissions.create) throw new Error('No writable sources');
+    d.server = result.server; d.source = result.scope.id; d.scopes = result.scopes; d.capabilities = result.capabilities;
+    d.path = d.source === 'drive' ? 'root' : result.scope.scope || '/'; d.crumbs = [{name: $('destination-source').selectedOptions[0]?.textContent || '/', path: d.path}];
+    await destinationFolders();
+  } catch (e) { if (d === destination && generation === d.generation) $('destination-error').textContent = e.message; }
 }
 async function destinationFolders() {
   const d = destination; if (!d) return;
@@ -348,7 +347,6 @@ async function resumeUpload() {
   } catch (e) { $('retry-upload').hidden = false; throw e; }
   finally { upload.busy = false; }
 }
-$('server').onchange = () => run(changeServer);
 $('source').onchange = () => run(changeSource);
 $('refresh').onclick = () => run(async () => { await loadEntries(); if (!$('jobs').hidden) await loadJobs(); });
 $('filter').oninput = render; $('sort').onchange = () => { localStorage.setItem('filebeans-sort', $('sort').value); render(); };
@@ -365,11 +363,11 @@ $('more').onclick = () => run(() => loadEntries({more: true}));
 $('upload').onclick = () => $('files').click(); $('files').onchange = () => run(() => uploadFiles($('files').files)); $('retry-upload').onclick = () => run(resumeUpload);
 $('transfers').onclick = () => run(async () => { $('jobs').hidden = !$('jobs').hidden; if (!$('jobs').hidden) await loadJobs(); });
 $('close-preview').onclick = clearPreview; $('preview').addEventListener('cancel', clearPreview);
-$('destination-server').onchange = () => run(destinationServer); $('destination-source').onchange = () => run(destinationSource);
+$('destination-source').onchange = () => run(destinationSource);
 $('destination-cancel').onclick = () => { destination = null; $('destination').close(); };
 $('destination').addEventListener('cancel', () => { destination = null; }); $('destination-confirm').onclick = () => run(confirmDestination);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) run(async () => { await loadEntries(); if (!$('jobs').hidden) await loadJobs(); });
 });
 window.addEventListener('pagehide', clearPreview);
-run(changeServer);
+run(changeSource);

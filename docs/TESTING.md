@@ -1750,3 +1750,17 @@ route is blocked, portal/API/assets require website login (302), and sign-in is
 200. Frontend remains healthy; all 15 container IDs/start times/images/restart
 counts are unchanged. Exact /opt/services/filebeans/.frontend-88697ca staging is
 absent; VPS 31 GiB free. No FileBeans container or native app changes were made.
+
+
+## Single web source selector (December 31, 2026)
+
+PHP syntax, JavaScript syntax, and the existing PHP gateway/client fixtures pass
+with one Pi/VPS/Drive source selector and matching copy/move destination choices.
+The fixtures reject access to removed server controls and verify Pi/VPS routing,
+Drive through the existing VPS connection, cross-server transfers, readonly Drive
+permissions, Trash, icon/fallback activation and playback without activity calls.
+No new API route, credential or dependency was added. No FileBeans lock behavior,
+server/container code, or native app was changed by this frontend work.
+The requested immediate-lock change remains pending the user's decision about
+active protected operations; cancellation was previously rejected. Source-selector
+deployment is a separate pending step; no live service was changed for these checks.

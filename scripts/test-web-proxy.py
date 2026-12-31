@@ -100,6 +100,10 @@ function vpsJsonError($code, $error, $status=403): never { http_response_code($s
         assert response.status == 200 and '<title>fileBeans</title>' in page
         assert 'vps-fixture-token' not in page and 'pi-fixture-token' not in page
         assert 'fixture-csrf' in page
+        assert 'id="server"' not in page and 'id="destination-server"' not in page
+        assert '<label for="source">Source</label>' in page
+        for label, value in [('Pi', 'pi'), ('VPS', 'vps'), ('Drive', 'drive')]:
+            assert '<option value="'+value+'"' in page and '>'+label+'</option>' in page
         before = len(requests)
         assert request('/protection/unlock', 'POST')[0] in [403, 404]
         assert len(requests) == before

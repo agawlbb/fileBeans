@@ -31,7 +31,7 @@ class Video extends Media { constructor() { super('video'); } }
 const elements = new Map();
 const element = id => { if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id); };
 const document = new EventTarget();
-document.getElementById = element;
+document.getElementById = id => { assert.ok(!['server', 'destination-server'].includes(id), 'removed server selector was used'); return element(id); };
 document.createElement = tag => tag === 'video' ? new Video() : tag === 'audio' ? new Media(tag) : new Element(tag);
 document.querySelector = () => ({content: 'fixture-csrf'});
 document.body = new Element('body'); document.hidden = false;
@@ -41,7 +41,7 @@ globalThis.HTMLMediaElement = Media; globalThis.HTMLVideoElement = Video;
 globalThis.Option = class extends Element { constructor(label, value) { super('option'); this.textContent = label; this.value = value; } };
 globalThis.localStorage = {getItem: () => null, setItem() {}};
 let promptValue = ''; globalThis.prompt = () => promptValue; globalThis.confirm = () => true;
-element('server').add(new Option('VPS', 'vps')); element('server').add(new Option('Pi', 'pi'));
+element('source').add(new Option('Pi', 'pi')); element('source').add(new Option('VPS', 'vps')); element('source').add(new Option('Drive', 'drive')); element('source').value = 'vps';
 element('sort').value = 'name'; element('jobs').hidden = true;
 
 const requests = [];
@@ -126,7 +126,8 @@ function home() { return element('breadcrumbs').children[0].click(); }
 try {
   await import('../web/app.js');
   await settled(() => element('listing').children.length === 5, 'initial browsing');
-  assert.equal(element('source').value, 'samba');
+  assert.equal(element('source').value, 'vps');
+  assert.deepEqual(element('source').options.map(option => option.textContent), ['Pi', 'VPS', 'Drive']);
   assert.equal(element('special-folders').hidden, false);
   assert.ok(!element('listing').children.some(row => row.children.some(child => child.textContent === 'Trash')));
   const count = requests.length; await new Promise(resolve => setTimeout(resolve, 100)); assert.equal(requests.length, count, 'idle interface issued requests');
@@ -184,7 +185,7 @@ try {
   assert.equal(element('special-folders').hidden, false);
   await element('trash').click(); assert.ok(requests.some(request => request.route === '/drive/trash')); await home();
   await open('My Drive'); select('Drive.txt'); promptValue = 'Drive renamed'; await element('rename').click(); assert.ok(requests.some(request => request.route === '/drive/mutations' && JSON.parse(request.body).action === 'rename'));
-  element('server').value = 'pi'; await element('server').onchange(); assert.ok(requests.some(request => request.server === 'pi' && request.route === '/fs/resources'));
+  element('source').value = 'pi'; await element('source').onchange(); assert.ok(requests.some(request => request.server === 'pi' && request.route === '/fs/resources'));
   // A fresh listing alone adds/removes a protected folder as an ordinary row.
   assert.ok(!element('listing').children.some(row => row.children.some(child => child.textContent === 'Private')));
   locked = false;
@@ -214,7 +215,7 @@ try {
   select('Upload.txt');
   await element('copy').click();
   assert.ok(!element('destination-list').children.some(child => child.textContent === 'Private'));
-  element('destination-server').value = 'vps'; await element('destination-server').onchange();
+  element('destination-source').value = 'vps'; await element('destination-source').onchange();
   await element('destination-confirm').click();
   const crossServer = requests.findLast(request => request.route === '/jobs' && request.method === 'POST');
   assert.equal(crossServer.server, 'pi');
@@ -230,13 +231,15 @@ try {
   const gate = {called: false}; gate.wait = new Promise(resolve => { gate.release = resolve; }); deletionGate = gate;
   const startDelete = requests.length, deleting = element('delete').click();
   await settled(() => gate.called, 'first deletion');
-  element('server').value = 'vps'; await element('server').onchange();
+  element('source').value = 'vps'; await element('source').onchange();
   gate.release(); await deleting;
   const deletes = requests.slice(startDelete).filter(request => request.route === '/trash' && request.method === 'POST');
   assert.equal(deletes.length, 2);
   assert.ok(deletes.every(request => request.server === 'pi'), 'changing server redirected a pending deletion');
-  writeAccess = false; await element('server').onchange(); element('source').value = 'drive'; await element('source').onchange();
+  writeAccess = false; element('source').value = 'drive'; await element('source').onchange();
   await open('My Drive'); select('Drive.txt');
+  assert.equal(requests.findLast(request => request.route === '/drive/files').server, 'vps');
+  assert.deepEqual(element('source').options.map(option => option.textContent), ['Pi', 'VPS', 'Drive']);
   assert.equal(element('rename').disabled, true);
   assert.equal(element('upload').disabled, true);
   assert.equal(element('delete').disabled, true);
@@ -244,7 +247,7 @@ try {
   assert.ok(!requests.some(request => request.route === '/datasets/activity'));
   const idle = requests.length; await new Promise(resolve => setTimeout(resolve, 100)); assert.equal(requests.length, idle);
   assert.ok(!element('error').textContent.match(/protect|unlock|vault|locked/i));
-  console.log('PHP client: separate managed Trash, nested-folder preservation, icon/thumbnail/fallback opening, playback across lock states without activity calls, and existing file-operation checks passed.');
+  console.log('PHP client: single Pi/VPS/Drive source and destination selection, separate managed Trash, nested-folder preservation, icon/thumbnail/fallback opening, playback across lock states without activity calls, and existing file-operation checks passed.');
 } finally {
   window.dispatchEvent(new Event('pagehide'));
   server.closeAllConnections(); await new Promise(resolve => server.close(resolve));

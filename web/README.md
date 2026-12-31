@@ -5,6 +5,11 @@ This directory supplies a PHP client for the existing shared frontend at
 not the FileBeans container. The FileBeans API, container definitions and native
 app are unchanged.
 
+The interface has one Source selector with Pi, VPS and Drive. Copy/move uses
+the same three destination choices. Pi and VPS route to their existing local
+filesystem scopes; Drive uses the existing VPS Drive connection internally.
+The default remains VPS. This selector change is prepared but not deployed.
+
 The client uses the existing VPS/Pi APIs for source and folder browsing,
 thumbnails, original-file downloads and media playback, folder creation, rename,
 uploads, copy/move jobs and Trash. Connected Google Drive uses the existing Drive
