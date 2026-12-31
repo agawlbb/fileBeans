@@ -1707,3 +1707,16 @@ The hosting integration uses vps_admin's existing auth and routing fixtures.
 Actual Windows browser codecs and live VPS/Pi access require an explicitly
 requested frontend deployment; local fixtures do not establish those results.
 No FileBeans API image, Pi image or mobile app build is required.
+
+
+Deployment acceptance (December 31, 2026): PHP client 6e07d02 published to the
+existing frontend. Portal/API/JavaScript HTTPS requests without a website
+session return 302 to sign-in; sign-in returns 200 and the public-host portal
+returns 404. Internal checks of the deployed PHP gateway return 200 for existing
+VPS/Pi sources and root listings; a VPS file passes HEAD and a four-byte Range
+(206). Pi root had no regular-file sample. Active Caddy config has no portal
+event routes. Frontend health and all 15 container identities/start times/images/
+restart counts are unchanged; FileBeans already ran 89594c2-web before this
+frontend deployment and was left untouched. No production mutation/unlock/lock
+or authenticated browser session was used. Browser codecs/playback and owner
+device interaction remain manual acceptance; deployment staging was removed.

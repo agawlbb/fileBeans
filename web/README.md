@@ -57,3 +57,14 @@ The local tests use disposable auth/API fixtures without production credentials
 or storage. They cover PHP forwarding and client interactions, including folder
 visibility through ordinary listings without protection notifications. Actual
 browser codec playback and live VPS/Pi access remain deployment acceptance checks.
+
+## Deployment status
+
+The PHP client from 6e07d02 was deployed to the shared frontend on December 31,
+2026 with the owner's authorization. Public sign-in guards and real VPS/Pi
+source/listing access through the PHP gateway pass; a VPS original-file HEAD
+and four-byte Range also pass. The active Caddy configuration has no portal event
+routes. All running containers were left unchanged. In particular, the existing
+FileBeans API was already running image filebeans-api:89594c2-web; this frontend
+rollout did not roll back or replace it. Browser playback/codecs remain a manual
+acceptance check. See vps_admin/RUNBOOK.md for deployment and cleanup evidence.
