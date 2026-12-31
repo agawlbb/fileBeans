@@ -19,10 +19,11 @@ header('Referrer-Policy: no-referrer');
 <div class="toolbar"><input id="filter" type="search" placeholder="Search folder" aria-label="Search folder">
 <select id="sort" aria-label="Sort"><option value="name">Name</option><option value="newest">Newest</option><option value="oldest">Oldest</option></select>
 <button id="view" aria-label="Switch view">Grid</button><button id="new-folder">New folder</button><button id="upload">Upload</button><input id="files" type="file" multiple hidden>
-<button id="trash">Trash</button></div>
+</div>
 <div id="selection" class="toolbar" hidden><span id="selected-count"></span><button id="download">Download</button><button id="rename">Rename</button><button id="copy">Copy</button><button id="move">Move</button><button id="delete">Delete</button><button id="restore" hidden>Restore</button><button id="purge" hidden>Delete permanently</button><button id="clear-selection">Clear</button></div>
 <p id="status" role="status"></p><p id="error" role="alert" hidden></p><button id="retry-upload" hidden>Resume upload</button>
 <div id="listing" class="list" aria-label="Files"></div><button id="more" hidden>More</button>
+<nav id="special-folders" class="special-folders" aria-label="Special folders" hidden><button id="trash"><span aria-hidden="true">🗑</span> Trash</button></nav>
 <section id="jobs" hidden><h2>Transfers</h2><div id="job-list"></div></section>
 </main>
 <dialog id="preview"><div class="dialog-head"><strong id="preview-name"></strong><button id="close-preview">Close</button></div><div id="media"></div><p id="media-error" role="status"></p><a id="media-download">Download</a></dialog>

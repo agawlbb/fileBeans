@@ -9,7 +9,7 @@ class Element extends EventTarget {
   append(...children) { for (const child of children) { child.parent = this; this.children.push(child); } }
   prepend(...children) { for (const child of children) child.parent = this; this.children.unshift(...children); }
   replaceChildren(...children) { this.children = []; this.append(...children); }
-  replaceWith(element) { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1, element); }
+  replaceWith(element) { if (this.parent) { element.parent = this.parent; this.parent.children.splice(this.parent.children.indexOf(this), 1, element); this.parent = null; } }
   remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); }
   setAttribute(name, value) { this[name] = value; }
   removeAttribute(name) { delete this[name]; }
@@ -17,7 +17,7 @@ class Element extends EventTarget {
   get selectedOptions() { return this.children.filter(child => child.value === this.value); }
   add(option) { this.append(option); if (this.children.length === 1) this.value = option.value; }
   cloneNode() { return new globalThis.Option(this.textContent, this.value); }
-  click() { return this.onclick?.(); }
+  click() { if (!this.disabled) return this.onclick ? this.onclick() : this.parent?.click(); }
   showModal() { this.open = true; }
   close() { this.open = false; }
   querySelectorAll(selector) { return this.children.flatMap(child => [...(selector.split(',').includes(child.tagName) ? [child] : []), ...child.querySelectorAll(selector)]); }
@@ -64,7 +64,8 @@ const server = createServer(async (req, res) => {
       if (locked) { res.writeHead(409, {'Content-Type': 'application/json'}); res.end(JSON.stringify({error: 'Protected folder is locked'})); return; }
       return json({vault: 'fixture-private-id', children: [{name: 'Secret.wav', path: '/Private/Secret.wav', type: 'audio/wav'}]});
     }
-    return json({children: [{name: folderName, path: '/Docs', type: 'directory'}, {name: 'Audio.wav', path: '/Audio.wav', type: 'audio/wav', size: 1000}, {name: 'Unknown.bin', path: '/Unknown.bin', type: 'application/octet-stream'}, ...(!locked ? [{name: 'Private', path: '/Private', type: 'directory'}] : []), ...(uploaded ? [{name: 'Upload.txt', path: '/Upload.txt', type: 'text/plain'}] : [])]});
+    if (path === '/Docs') return json({children: [{name: 'Trash', path: '/Docs/Trash', type: 'directory'}]});
+    return json({children: [{name: folderName, path: '/Docs', type: 'directory'}, {name: 'Trash', path: '/Trash', type: 'directory'}, {name: 'Audio.wav', path: '/Audio.wav', type: 'audio/wav', size: 1000}, {name: 'Unknown.bin', path: '/Unknown.bin', type: 'application/octet-stream'}, {name: 'Video.mp4', path: '/Video.mp4', type: 'video/mp4', hasPreview: true}, {name: 'Photo.jpg', path: '/Photo.jpg', type: 'image/jpeg', hasPreview: true}, ...(!locked ? [{name: 'Private', path: '/Private', type: 'directory'}] : []), ...(uploaded ? [{name: 'Upload.txt', path: '/Upload.txt', type: 'text/plain'}] : [])]});
   }
   if (route === '/fs/folders') { folderName = 'New folder'; return json({}); }
   if (route === '/fs/move') { folderName = JSON.parse(body).to.split('/').pop(); return json({}); }
@@ -77,6 +78,7 @@ const server = createServer(async (req, res) => {
   }
   if (route === '/drive/drives') return json({drives: []});
   if (route === '/drive/files') return json({files: [{id: 'drivefile', name: 'Drive.txt', mimeType: 'text/plain', capabilities: {canRename: true, canCopy: true, canDownload: true, canTrash: true}}]});
+  if (route === '/drive/trash') return json({files: [{id: 'deleteddrivefile', name: 'Deleted Drive.txt', mimeType: 'text/plain'}]});
   if (route?.startsWith('/fs/uploads/')) {
     const id = route.split('/')[3];
     if (route.endsWith('/complete')) {
@@ -92,7 +94,12 @@ const server = createServer(async (req, res) => {
     }
     return json(upload);
   }
-  if (route === '/datasets/activity' || route?.startsWith('/trash/') || route === '/drive/mutations' || /^\/jobs\/[^/]+\/(cancel|retry)$/.test(route)) return json({ok: true});
+  // The real endpoint rejects ordinary paths on sources with hidden locked folders.
+  if (route === '/datasets/activity') {
+    if (locked) { res.writeHead(409, {'Content-Type': 'application/json'}); res.end(JSON.stringify({error: 'Protected folder is locked'})); return; }
+    return json({active: true});
+  }
+  if (route?.startsWith('/trash/') || route === '/drive/mutations' || /^\/jobs\/[^/]+\/(cancel|retry)$/.test(route)) return json({ok: true});
   res.writeHead(404); res.end();
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -111,16 +118,48 @@ function open(name) {
   const row = element('listing').children.find(row => row.children.some(child => child.textContent === name)); assert.ok(row, name);
   return row.children.find(child => child.textContent === name).click();
 }
+function openIcon(name) {
+  const row = element('listing').children.find(row => row.children.some(child => child.textContent === name)); assert.ok(row, name);
+  return row.children.find(child => child.className === 'open-icon');
+}
+function home() { return element('breadcrumbs').children[0].click(); }
 try {
   await import('../web/app.js');
-  await settled(() => element('listing').children.length === 3 && requests.some(request => request.route === '/datasets/activity'), 'initial browsing');
+  await settled(() => element('listing').children.length === 5, 'initial browsing');
   assert.equal(element('source').value, 'samba');
+  assert.equal(element('special-folders').hidden, false);
+  assert.ok(!element('listing').children.some(row => row.children.some(child => child.textContent === 'Trash')));
   const count = requests.length; await new Promise(resolve => setTimeout(resolve, 100)); assert.equal(requests.length, count, 'idle interface issued requests');
+  await openIcon('Docs').children[0].click();
+  assert.equal(requests.findLast(request => request.route === '/fs/resources').query.get('path'), '/Docs');
+  assert.equal(element('special-folders').hidden, true);
+  assert.ok(element('listing').children.some(row => row.children.some(child => child.textContent === 'Trash')), 'ordinary nested Trash folder was hidden');
+  select('Trash'); await element('copy').click();
+  assert.ok(!element('destination-list').children.some(child => child.textContent === 'Trash'), 'managed Trash was offered as a destination');
+  await element('destination-list').children.find(child => child.textContent === 'Docs').click();
+  assert.ok(element('destination-list').children.some(child => child.textContent === 'Trash'), 'ordinary nested destination was hidden');
+  element('destination-cancel').click(); await home();
   promptValue = 'New folder'; await element('new-folder').click(); assert.ok(requests.some(request => request.route === '/fs/folders'));
   select('New folder'); promptValue = 'Renamed'; await element('rename').click(); assert.equal(folderName, 'Renamed');
   await open('Audio.wav'); assert.equal(element('preview').open, true); const audio = element('media').children.find(child => child.tagName === 'audio'); assert.ok(audio.controls); assert.ok(audio.src.includes('route=%2Ffs%2Fcontent'));
-  assert.ok(requests.some(request => request.route === '/datasets/activity' && JSON.parse(request.body)[0].path === '/Audio.wav'));
+  audio.paused = false; await audio.onplay?.(); audio.currentTime = 61; await audio.ontimeupdate?.(); await audio.onseeked?.();
+  locked = false; await element('refresh').click();
+  assert.equal(element('preview').open, true);
+  locked = true; await element('refresh').click();
+  assert.equal(element('preview').open, true, 'locking unrelated folders closed ordinary playback');
+  assert.equal(audio.paused, false);
+  assert.ok(!requests.some(request => request.route === '/datasets/activity'));
   element('close-preview').click(); assert.equal(element('preview').open, false); assert.equal(audio.src, undefined);
+  await openIcon('Audio.wav').children[0].click(); assert.equal(element('preview').open, true); element('close-preview').click();
+  element('view').click();
+  const videoIcon = openIcon('Video.mp4'); assert.equal(videoIcon.children[0].tagName, 'img');
+  await videoIcon.children[0].click(); assert.ok(element('media').children.some(child => child.tagName === 'video' && child.controls));
+  element('close-preview').click();
+  const photoIcon = openIcon('Photo.jpg'); photoIcon.children[0].onerror();
+  assert.equal(photoIcon.children[0].tagName, 'span');
+  await photoIcon.children[0].click(); assert.ok(element('media').children.some(child => child.tagName === 'img'));
+  assert.equal(element('selection').hidden, true, 'opening an icon changed selection');
+  element('close-preview').click(); element('view').click();
   await open('Unknown.bin'); assert.ok(element('media-download').href.includes('download=1')); element('close-preview').click();
   element('files').files = [new File(['data'], 'Upload.txt')]; await element('files').onchange(); assert.equal(uploaded, true);
   interruptUpload = true;
@@ -134,9 +173,17 @@ try {
   assert.equal(element('error').textContent, '');
   select('Upload.txt'); await element('copy').click(); await settled(() => element('destination-confirm').disabled === false, 'copy destination'); await element('destination-confirm').click();
   assert.ok(requests.some(request => request.route === '/jobs' && request.method === 'POST')); assert.equal(element('job-list').children.length, 1);
-  await element('trash').click(); select('Deleted.txt'); await element('restore').click(); assert.ok(requests.some(request => request.route === '/trash/trashfixture/restore'));
   await element('trash').click();
-  element('source').value = 'drive'; await element('source').onchange(); await open('My Drive'); select('Drive.txt'); promptValue = 'Drive renamed'; await element('rename').click(); assert.ok(requests.some(request => request.route === '/drive/mutations' && JSON.parse(request.body).action === 'rename'));
+  assert.equal(requests.findLast(request => request.route === '/trash').query.get('source'), 'samba');
+  assert.equal(element('special-folders').hidden, true);
+  assert.equal(element('breadcrumbs').children.at(-1).textContent, ' / Trash');
+  select('Deleted.txt'); assert.equal(element('rename').hidden, true); assert.equal(element('restore').hidden, false);
+  await element('restore').click(); assert.ok(requests.some(request => request.route === '/trash/trashfixture/restore'));
+  await home();
+  element('source').value = 'drive'; await element('source').onchange();
+  assert.equal(element('special-folders').hidden, false);
+  await element('trash').click(); assert.ok(requests.some(request => request.route === '/drive/trash')); await home();
+  await open('My Drive'); select('Drive.txt'); promptValue = 'Drive renamed'; await element('rename').click(); assert.ok(requests.some(request => request.route === '/drive/mutations' && JSON.parse(request.body).action === 'rename'));
   element('server').value = 'pi'; await element('server').onchange(); assert.ok(requests.some(request => request.server === 'pi' && request.route === '/fs/resources'));
   // A fresh listing alone adds/removes a protected folder as an ordinary row.
   assert.ok(!element('listing').children.some(row => row.children.some(child => child.textContent === 'Private')));
@@ -178,7 +225,7 @@ try {
   assert.equal(JSON.parse(requests.findLast(request => request.route === '/trash' && request.method === 'POST').body).path, '/Upload.txt');
   await element('trash').click(); select('Deleted.txt'); await element('purge').click();
   assert.equal(requests.findLast(request => request.route === '/trash/trashfixture/purge').headers['x-confirm-permanent'], 'yes');
-  await element('trash').click();
+  await home();
   select('Upload.txt'); select('Audio.wav');
   const gate = {called: false}; gate.wait = new Promise(resolve => { gate.release = resolve; }); deletionGate = gate;
   const startDelete = requests.length, deleting = element('delete').click();
@@ -194,9 +241,10 @@ try {
   assert.equal(element('upload').disabled, true);
   assert.equal(element('delete').disabled, true);
   assert.ok(requests.every(request => !/protection|vault|events/.test(request.route)));
+  assert.ok(!requests.some(request => request.route === '/datasets/activity'));
   const idle = requests.length; await new Promise(resolve => setTimeout(resolve, 100)); assert.equal(requests.length, idle);
   assert.ok(!element('error').textContent.match(/protect|unlock|vault|locked/i));
-  console.log('PHP client: idle silence, VPS/Pi browsing, folder operations, upload, cross-server copy/move, Trash, Drive permissions, media and ordinary-listing visibility passed.');
+  console.log('PHP client: separate managed Trash, nested-folder preservation, icon/thumbnail/fallback opening, playback across lock states without activity calls, and existing file-operation checks passed.');
 } finally {
   window.dispatchEvent(new Event('pagehide'));
   server.closeAllConnections(); await new Promise(resolve => server.close(resolve));

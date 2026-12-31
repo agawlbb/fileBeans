@@ -119,6 +119,9 @@ function vpsJsonError($code, $error, $status=403): never { http_response_code($s
         assert status == 200 and data == b'0123456789' and 'attachment' in headers['Content-Disposition']
         write_headers = {'Origin': 'https://joe.coffeybean.com', 'X-CSRF-Token': 'fixture-csrf', 'Content-Type': 'application/json', 'Idempotency-Key': 'fixture-idempotency-key'}
         before = len(requests)
+        assert request('/datasets/activity', 'POST', '[]', write_headers)[0] == 404
+        assert len(requests) == before
+        before = len(requests)
         for bad_headers in [{}, {**write_headers, 'Origin': 'https://evil.invalid'}, {**write_headers, 'X-CSRF-Token': 'stale'}]:
             assert request('/fs/folders', 'POST', headers=bad_headers)[0] == 403
         assert len(requests) == before

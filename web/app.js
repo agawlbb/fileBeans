@@ -50,6 +50,11 @@ async function sources(server) {
   return {scopes, capabilities};
 }
 function sourcePermissions() { return state.scopes.find(scope => scope.id === state.source)?.permissions || {}; }
+function withoutManagedTrash(entries, source, scopes) {
+  if (source === 'drive') return entries;
+  const path = join(scopes.find(scope => scope.id === source)?.scope || '/', 'Trash');
+  return entries.filter(item => item.path !== path && !item.path.startsWith(`${path}/`));
+}
 function selectedItems() { return state.entries.filter(item => state.selected.has(item.path)); }
 function updateSelection() {
   const selected = selectedItems(), permissions = sourcePermissions(), drive = state.source === 'drive';
@@ -78,7 +83,8 @@ function render() {
     const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = state.selected.has(item.path); checkbox.setAttribute('aria-label', `Select ${item.name}`);
     checkbox.onchange = () => { checkbox.checked ? state.selected.add(item.path) : state.selected.delete(item.path); row.classList.toggle('selected', checkbox.checked); updateSelection(); };
     row.append(checkbox);
-    const icon = document.createElement('span'); icon.className = 'icon'; icon.textContent = isFolder(item) ? '📁' : '📄'; row.append(icon);
+    const openIcon = button('', () => openItem(item), row); openIcon.className = 'open-icon'; openIcon.setAttribute('aria-label', `Open ${item.name}`);
+    const icon = document.createElement('span'); icon.className = 'icon'; icon.textContent = isFolder(item) ? '📁' : '📄'; icon.setAttribute('aria-hidden', 'true'); openIcon.append(icon);
     if (item.hasPreview && !state.trash) {
       const image = document.createElement('img'); image.alt = ''; image.loading = 'lazy'; image.src = thumbnailURL(item);
       image.onerror = () => image.replaceWith(icon); icon.replaceWith(image);
@@ -90,6 +96,8 @@ function render() {
   }
   $('status').textContent = `${entries.length} items${state.trash ? ' · Trash' : ''}`;
   $('more').hidden = !state.page;
+  const root = state.source === 'drive' ? '@drive' : state.scopes.find(scope => scope.id === state.source)?.scope || '/';
+  $('special-folders').hidden = !state.source || state.trash || state.path !== root;
   updateSelection();
 }
 function breadcrumbs() {
@@ -97,7 +105,7 @@ function breadcrumbs() {
   for (const [index, crumb] of state.crumbs.entries()) button(crumb.name, () => navigate(crumb.path, state.crumbs.slice(0, index + 1)), parent);
   if (state.trash) { const label = document.createElement('span'); label.textContent = ' / Trash'; parent.append(label); }
 }
-async function loadEntries({more = false, activity = false} = {}) {
+async function loadEntries({more = false} = {}) {
   const generation = ++state.generation;
   error();
   const server = state.server, source = state.source, path = state.path, trash = state.trash;
@@ -121,7 +129,7 @@ async function loadEntries({more = false, activity = false} = {}) {
     }
   } else {
     try {
-      const result = await api('/fs/resources', {server, query: {source, path}}); entries = result.children || [];
+      const result = await api('/fs/resources', {server, query: {source, path}}); entries = withoutManagedTrash(result.children || [], source, state.scopes);
     } catch (e) {
       if (generation !== state.generation) return;
       clearPreview(); state.entries = []; state.selected.clear(); state.page = ''; render();
@@ -138,11 +146,10 @@ async function loadEntries({more = false, activity = false} = {}) {
   if (!trash && source !== 'drive' && state.media && !entries.some(item => item.path === state.media.path)) clearPreview();
   state.selected = new Set([...state.selected].filter(key => state.entries.some(item => item.path === key)));
   breadcrumbs(); render();
-  if (activity && !trash && source !== 'drive') await markActivity({server, source, path});
 }
 async function navigate(path, crumbs) {
   clearPreview(); state.path = path; state.crumbs = crumbs; state.trash = false; state.entries = []; state.selected.clear(); state.page = ''; breadcrumbs(); render();
-  await loadEntries({activity: true});
+  await loadEntries();
 }
 async function changeSource() {
   state.source = $('source').value;
@@ -167,10 +174,6 @@ function contentURL(item, download = false) {
   const query = download ? {download: '1', name: item.name} : {};
   return state.source === 'drive' ? url(`/drive/files/${encodeURIComponent(item.path)}/content`, query) : url('/fs/content', {source: state.source, path: item.path, ...query});
 }
-async function markActivity({server, source, path}) {
-  if (source === 'drive') return;
-  await api('/datasets/activity', {server, method: 'POST', data: [{source, path}]});
-}
 function clearPreview() {
   for (const media of $('media').querySelectorAll('video,audio')) { media.pause(); media.removeAttribute('src'); media.load(); }
   $('media').replaceChildren(); $('media-download').removeAttribute('href'); $('preview-name').textContent = ''; $('media-error').textContent = ''; state.media = null;
@@ -194,20 +197,6 @@ async function openItem(item) {
     if (media instanceof HTMLMediaElement) {
       media.controls = true; media.preload = 'metadata';
       if (media instanceof HTMLVideoElement) media.playsInline = true;
-      let lastPosition = 0, lastActivity = -Infinity, busy = false;
-      const activity = async () => {
-        if (busy || state.media !== context) return;
-        busy = true;
-        try { await markActivity(context); lastActivity = performance.now(); }
-        catch (e) { if (state.media === context) { clearPreview(); error(e.message); } }
-        finally { busy = false; }
-      };
-      media.onplay = activity; media.onseeked = activity;
-      media.ontimeupdate = () => {
-        // A media event, not a timer: only advancing playback renews activity.
-        if (!media.paused && !media.ended && media.currentTime > lastPosition && performance.now() - lastActivity > 60000) void activity();
-        lastPosition = media.currentTime;
-      };
       const speed = document.createElement('select'); speed.setAttribute('aria-label', 'Playback speed');
       for (const rate of [.5, .75, 1, 1.25, 1.5, 2]) option(speed, String(rate), `${rate}×`);
       speed.value = '1'; speed.onchange = () => { media.playbackRate = Number(speed.value); }; $('media').append(speed);
@@ -215,7 +204,6 @@ async function openItem(item) {
     $('media').prepend(media);
   } else $('media-error').textContent = 'Download';
   $('preview').showModal();
-  try { await markActivity(context); } catch (e) { if (state.media === context) { clearPreview(); throw e; } }
 }
 async function driveMutation(action, item = {}, extra = {}, server = state.server) {
   const id = uid();
@@ -225,14 +213,14 @@ async function newFolder() {
   const name = prompt('New folder'); if (!name) return;
   if (state.source === 'drive') await driveMutation('folder', {}, {name, parent: state.path});
   else await api('/fs/folders', {method: 'POST', query: {source: state.source, path: join(state.path, name)}});
-  await loadEntries({activity: true});
+  await loadEntries();
 }
 async function rename() {
   const [item] = selectedItems(); if (!item) return;
   const name = prompt('Rename', item.name); if (!name || name === item.name) return;
   if (state.source === 'drive') await driveMutation('rename', item, {name});
   else await api('/fs/move', {method: 'POST', data: {source: state.source, from: item.path, to: join(state.path, name)}});
-  state.selected.clear(); await loadEntries({activity: true});
+  state.selected.clear(); await loadEntries();
 }
 async function removeSelected(action) {
   const items = selectedItems(); if (!items.length) return;
@@ -282,13 +270,12 @@ async function destinationFolders() {
     if (d.source === 'drive') {
       entries = []; let page = '';
       do { const result = await api('/drive/files', {server: d.server, query: {folder: d.path, page}}); entries.push(...result.files.map(driveItem)); page = result.nextPageToken || ''; } while (page);
-    } else entries = (await api('/fs/resources', {server: d.server, query: {source: d.source, path: d.path}})).children || [];
+    } else entries = withoutManagedTrash((await api('/fs/resources', {server: d.server, query: {source: d.source, path: d.path}})).children || [], d.source, d.scopes);
     if (destination !== d || generation !== d.generation) return;
     const nav = $('destination-breadcrumbs'); nav.replaceChildren();
     for (const [index, crumb] of d.crumbs.entries()) button(crumb.name, async () => { d.path = crumb.path; d.crumbs = d.crumbs.slice(0, index + 1); await destinationFolders(); }, nav);
     for (const item of entries.filter(isFolder)) button(item.name, async () => { d.path = item.path; d.crumbs.push({name: item.name, path: item.path}); await destinationFolders(); }, $('destination-list'));
     $('destination-confirm').disabled = false;
-    if (d.source !== 'drive') await markActivity(d);
   } catch (e) {
     if (destination !== d || generation !== d.generation) return;
     $('destination-confirm').disabled = true; $('destination-list').replaceChildren();
@@ -363,7 +350,7 @@ async function resumeUpload() {
 }
 $('server').onchange = () => run(changeServer);
 $('source').onchange = () => run(changeSource);
-$('refresh').onclick = () => run(async () => { await loadEntries({activity: true}); if (!$('jobs').hidden) await loadJobs(); });
+$('refresh').onclick = () => run(async () => { await loadEntries(); if (!$('jobs').hidden) await loadJobs(); });
 $('filter').oninput = render; $('sort').onchange = () => { localStorage.setItem('filebeans-sort', $('sort').value); render(); };
 $('view').onclick = () => { const grid = $('listing').classList.toggle('grid'); $('listing').classList.toggle('list', !grid); $('view').textContent = grid ? 'List' : 'Grid'; localStorage.setItem('filebeans-view', grid ? 'grid' : 'list'); };
 $('sort').value = localStorage.getItem('filebeans-sort') || 'name';
@@ -373,7 +360,7 @@ $('copy').onclick = () => run(() => transfer('copy')); $('move').onclick = () =>
 $('delete').onclick = () => run(() => removeSelected('delete')); $('restore').onclick = () => run(() => removeSelected('restore')); $('purge').onclick = () => run(() => removeSelected('purge'));
 $('clear-selection').onclick = () => { state.selected.clear(); render(); };
 $('download').onclick = () => { for (const item of selectedItems()) { const link = document.createElement('a'); link.href = contentURL(item, true); link.download = item.name; document.body.append(link); link.click(); link.remove(); } };
-$('trash').onclick = () => run(async () => { clearPreview(); state.trash = !state.trash; state.selected.clear(); await loadEntries(); });
+$('trash').onclick = () => run(async () => { clearPreview(); state.trash = true; state.selected.clear(); await loadEntries(); });
 $('more').onclick = () => run(() => loadEntries({more: true}));
 $('upload').onclick = () => $('files').click(); $('files').onchange = () => run(() => uploadFiles($('files').files)); $('retry-upload').onclick = () => run(resumeUpload);
 $('transfers').onclick = () => run(async () => { $('jobs').hidden = !$('jobs').hidden; if (!$('jobs').hidden) await loadJobs(); });

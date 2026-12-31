@@ -19,7 +19,7 @@ function fbRouteAllowed(string $method, string $route): bool {
     $read = '~^/(?:capabilities|fs/(?:sources|resources|content|thumbnail|uploads/[a-fA-F0-9-]+)|jobs|trash|drive/(?:files(?:/[A-Za-z0-9_-]+/(?:content|thumbnail))?|drives|trash|uploads/[a-f0-9]+))$~D';
     if ($method === 'GET' || $method === 'HEAD') return (bool)preg_match($read, $route);
     return match ($method) {
-        'POST' => (bool)preg_match('~^/(?:fs/(?:folders|move|uploads/[a-fA-F0-9-]+(?:/complete)?)|jobs(?:/[a-f0-9]+/(?:cancel|retry))?|trash(?:/[A-Za-z0-9_-]+/(?:restore|purge))?|drive/(?:mutations|uploads)|datasets/activity)$~D', $route),
+        'POST' => (bool)preg_match('~^/(?:fs/(?:folders|move|uploads/[a-fA-F0-9-]+(?:/complete)?)|jobs(?:/[a-f0-9]+/(?:cancel|retry))?|trash(?:/[A-Za-z0-9_-]+/(?:restore|purge))?|drive/(?:mutations|uploads))$~D', $route),
         'PUT' => (bool)preg_match('~^/(?:fs/uploads/[a-fA-F0-9-]+|drive/uploads/[a-f0-9]+)$~D', $route),
         default => false,
     };

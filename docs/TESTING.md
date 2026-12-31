@@ -1720,3 +1720,28 @@ restart counts are unchanged; FileBeans already ran 89594c2-web before this
 frontend deployment and was left untouched. No production mutation/unlock/lock
 or authenticated browser session was used. Browser codecs/playback and owner
 device interaction remain manual acceptance; deployment staging was removed.
+
+
+## PHP client Trash, icon and playback corrections (December 31, 2026)
+
+PHP syntax checks, `node --check web/app.js`, the existing PHP gateway fixture
+and the existing client fixture pass. The client fixture covers:
+
+- Managed source-root Trash absent from normal listings and copy/move destinations;
+  a separate source-root Trash entry opens the existing source-specific API view.
+  Ordinary nested folders named Trash remain browsable and valid destinations.
+  Existing restore, permanent-delete, source switching and Drive Trash behavior pass.
+- Folder/file icons and thumbnail images open items; failed thumbnail replacement
+  retains its open action. Selection remains separate, and interactions pass with
+  list/grid switching.
+- Ordinary audio preview stays open and playing across locked/unlocked/locked
+  listing refreshes, and video/image previews open while protected folders are
+  locked. Opening, playback, seeking and navigation issue no dataset-activity call.
+  The activity fixture returns 409 while locked, reproducing the real API condition
+  instead of the earlier unconditional success. The PHP gateway rejects that
+  unused POST route before forwarding.
+
+The remaining existing file-operation/upload-resume/cross-server/permission and
+protection-visibility cases also pass. These checks use local fixtures, not real
+browser codec playback or production data. Changes are source-only pending an
+explicit frontend deployment; no FileBeans container or native app was changed.

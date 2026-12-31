@@ -11,13 +11,18 @@ uploads, copy/move jobs and Trash. Connected Google Drive uses the existing Driv
 APIs and their permissions. Browser-supported audio, video and images open using
 original bytes; other files can be downloaded. No transcoding is added.
 
-Folder listings are used directly. Unlocked folders look like ordinary folders;
-locked folders are absent. There are no protection controls, inventories, status
-notifications or event subscriptions. An unavailable folder returns to its parent
+Unlocked folders look like ordinary folders; locked folders are absent. The
+managed source-root Trash directory is excluded from normal listings and copy/
+move destinations. A separate Trash entry at the source root opens the existing
+managed Trash view; ordinary nested folders named Trash remain normal folders.
+File/folder icons and thumbnails open the same item as its filename. There are
+no protection controls, inventories, status notifications or event subscriptions.
+An unavailable folder returns to its parent
 on the next listing request. Navigation, Refresh and returning to the tab request
 current listings; an idle tab sends no polling or heartbeat requests. Transfer
-progress updates on Refresh or opening Transfers. Existing activity calls are
-used for navigation and active media interaction/playback, not idle tabs.
+progress updates on Refresh or opening Transfers. Navigation and playback make
+no dataset-activity calls, so an unrelated locked protected folder cannot cancel
+an ordinary media preview through that endpoint.
 
 PHP reuses the website's current Firebase session and CSRF helpers. Existing API
 credentials stay in private frontend configuration and never enter browser code,
@@ -73,3 +78,12 @@ A subsequent explicit deployment on December 31 restored the VPS FileBeans
 container to its exact pre-portal image, filebeans-api:d969ca0-protected-cast.
 The PHP client remained deployed and its gateway source/listing checks still pass;
 the rejected browser-events endpoint now returns 404. See docs/RELEASING.md.
+
+## Pending frontend corrections
+
+The separate Trash entry, clickable icons/thumbnails and removal of the playback
+activity dependency are implemented and locally verified, but not deployed.
+The existing client fixture now rejects activity requests while protected folders
+are locked, covering the previously missed playback failure. The gateway also
+rejects the unused dataset-activity route. No API/container or native app changes
+are included; deployment requires a separate explicit request.
