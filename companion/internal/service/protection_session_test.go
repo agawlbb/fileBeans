@@ -198,6 +198,15 @@ func TestProtectionSyncLockWinsWhileUnlockWaitsForLease(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
+	select {
+	case out := <-locked:
+		if out.Code != 200 {
+			t.Fatal(out.Code, out.Body.String())
+		}
+	case <-time.After(time.Second):
+		held.Close()
+		t.Fatal("lock waited for the existing lease")
+	}
 	held.Close()
 	select {
 	case out := <-unlocked:
@@ -206,14 +215,6 @@ func TestProtectionSyncLockWinsWhileUnlockWaitsForLease(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("unlock did not complete")
-	}
-	select {
-	case out := <-locked:
-		if out.Code != 200 {
-			t.Fatal(out.Code, out.Body.String())
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("lock did not complete")
 	}
 	if b.protectionStatus().State != "locked" {
 		t.Fatal("overlap reopened protection")

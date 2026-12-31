@@ -13,7 +13,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func TestProtectionWaitDoesNotBlockBrokerReaders(t *testing.T) {
+func TestExplicitProtectionLockDoesNotWaitForReaders(t *testing.T) {
 	b := testBroker(t)
 	held, err := os.Open(filepath.Join(b.config.Runtime, "gate"))
 	if err != nil {
@@ -31,11 +31,14 @@ func TestProtectionWaitDoesNotBlockBrokerReaders(t *testing.T) {
 		b.handler().ServeHTTP(w, r)
 		result <- w
 	}()
-	time.Sleep(50 * time.Millisecond)
 	select {
-	case <-result:
-		t.Fatal("transition ignored active lease")
-	default:
+	case w := <-result:
+		if w.Code != 200 || w.Body.String() != "{\"state\":\"locked\"}\n" {
+			t.Fatal("lock failed with an active reader", w.Code, w.Body.String())
+		}
+	case <-time.After(time.Second):
+		held.Close()
+		t.Fatal("explicit lock waited for an active reader")
 	}
 	ready := make(chan struct{})
 	go func() {
@@ -48,18 +51,6 @@ func TestProtectionWaitDoesNotBlockBrokerReaders(t *testing.T) {
 	case <-ready:
 	case <-time.After(time.Second):
 		t.Fatal("wait holds broker mutex")
-	}
-	held.Close()
-	select {
-	case w := <-result:
-		if w.Code != 200 {
-			t.Fatal(w.Code, w.Body.String())
-		}
-		if w.Body.String() != "{\"state\":\"locked\"}\n" {
-			t.Fatal("unexpected aggregate response", w.Body.String())
-		}
-	case <-time.After(time.Second):
-		t.Fatal("lock did not resume after lease release")
 	}
 }
 

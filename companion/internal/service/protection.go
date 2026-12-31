@@ -42,8 +42,22 @@ func (b *mountBroker) protectionStatus() protectionStatus {
 	return protectionStatus{"error"}
 }
 func (b *mountBroker) lockAll() error {
+	return b.lockAllMode(false)
+}
+
+func (b *mountBroker) lockAllImmediately() error {
+	return b.lockAllMode(true)
+}
+
+func (b *mountBroker) lockAllMode(immediate bool) error {
 	defer b.protectionChanged()
 	var result error
+	if immediate {
+		// Close all decrypted filesystems before any location bookkeeping.
+		for _, entry := range b.registry.Entries {
+			result = errors.Join(result, b.manager.lockImmediately(entry.ID))
+		}
+	}
 	// Keep the location key until the last private mount has closed.
 	ids := make([]string, 0, len(b.registry.Entries))
 	for _, e := range b.registry.Entries {
@@ -52,7 +66,7 @@ func (b *mountBroker) lockAll() error {
 	for _, id := range ids {
 		for _, e := range b.registry.Entries {
 			if e.ID == id {
-				if err := b.lock(e); err != nil {
+				if err := b.lockMode(e, immediate); err != nil {
 					result = errors.Join(result, err)
 				}
 				break
@@ -146,12 +160,14 @@ func (b *mountBroker) globalProtection(w http.ResponseWriter, r *http.Request) {
 		}
 		defer clear(key)
 	}
-	gate, err := b.exclusiveContext(r.Context())
-	if err != nil {
-		brokerFail(w, err)
-		return
+	if action != "lock" {
+		gate, err := b.exclusiveContext(r.Context())
+		if err != nil {
+			brokerFail(w, err)
+			return
+		}
+		defer gate.Close()
 	}
-	defer gate.Close()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if strings.Contains(r.URL.Path, "/vaults/") {
@@ -168,8 +184,9 @@ func (b *mountBroker) globalProtection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var err error
 	if action == "lock" {
-		err = b.lockAll()
+		err = b.lockAllImmediately()
 	} else {
 		err = b.unlockAll(key)
 	}

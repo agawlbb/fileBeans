@@ -1761,6 +1761,22 @@ Drive through the existing VPS connection, cross-server transfers, readonly Driv
 permissions, Trash, icon/fallback activation and playback without activity calls.
 No new API route, credential or dependency was added. No FileBeans lock behavior,
 server/container code, or native app was changed by this frontend work.
-The requested immediate-lock change remains pending the user's decision about
-active protected operations; cancellation was previously rejected. Source-selector
-deployment is a separate pending step; no live service was changed for these checks.
+Source-selector deployment is a separate pending step; no live service was
+changed for these checks.
+
+## Explicit Lock without operation waits (December 31, 2026)
+
+Explicit Lock proceeds without waiting for ongoing operations. It does not cancel
+application workers or send synthetic operation errors. Existing operations may
+encounter natural filesystem errors after the decrypted filesystem closes.
+
+The targeted service race suite covers protection/session synchronization,
+lock fencing, reader leases, creation waits and legacy routes. Explicit Lock is
+tested with held reader leases and the API synchronization mutex; a legacy-route
+test also verifies that worker cancellation functions are not called.
+An isolated, resource-limited FUSE test holds read/write descriptors on two
+protected folders and a reader lease, locks without releasing them, checks that
+ordinary-file reads continue, and unlocks fresh mounts while old descriptors
+remain open. Existing folder lifecycle coverage checks normal automatic closure.
+These use synthetic data only. Server/broker deployment remains pending an
+explicit request; the native app and API shapes are unchanged.

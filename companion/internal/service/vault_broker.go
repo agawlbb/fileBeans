@@ -874,6 +874,10 @@ func (b *mountBroker) open(entry brokerEntry, key []byte) error {
 }
 
 func (b *mountBroker) lock(entry brokerEntry) error {
+	return b.lockMode(entry, false)
+}
+
+func (b *mountBroker) lockMode(entry brokerEntry, immediate bool) error {
 	for _, current := range b.registry.Entries {
 		if current.ID == entry.ID {
 			entry = current
@@ -885,12 +889,27 @@ func (b *mountBroker) lock(entry brokerEntry) error {
 	if _, e := b.configuredRoot(entry.Source); e != nil {
 		return e
 	}
+	if immediate {
+		if err := b.manager.lockImmediately(entry.ID); err != nil {
+			_ = b.publish()
+			return err
+		}
+	}
 	if mounted(b.publicPath(entry), "") && !b.isLockedMount(entry) {
 		if !mounted(b.publicPath(entry), "filebeans-vault-"+entry.ID) {
 			return ErrUnsafe
 		}
-		if e := b.unmountFiles(b.publicPath(entry)); e != nil {
-			return ErrVaultBusy
+		var err error
+		if immediate {
+			err = unix.Unmount(b.publicPath(entry), unix.MNT_DETACH)
+		} else {
+			err = b.unmountFiles(b.publicPath(entry))
+		}
+		if err != nil {
+			if !immediate {
+				return ErrVaultBusy
+			}
+			return err
 		}
 	}
 	var parkErr error
@@ -909,9 +928,11 @@ func (b *mountBroker) lock(entry brokerEntry) error {
 	}
 	// Closing the private mount must still be attempted if storage goes
 	// offline before the empty public marker can be parked.
-	if err := b.manager.lock(entry.ID); err != nil {
-		_ = b.publish()
-		return err
+	if !immediate {
+		if err := b.manager.lock(entry.ID); err != nil {
+			_ = b.publish()
+			return err
+		}
 	}
 	if parkErr != nil {
 		_ = b.publish()

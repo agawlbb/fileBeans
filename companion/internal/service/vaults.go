@@ -449,7 +449,8 @@ func (m *vaultManager) unlock(id string, key []byte, initialize bool) error {
 	}
 	v.cmd = cmd
 	v.done = make(chan struct{})
-	go func() { _ = cmd.Wait(); close(v.done) }()
+	done := v.done
+	go func() { _ = cmd.Wait(); close(done) }()
 	_, e = stdin.Write(input)
 	clear(input)
 	stdin.Close()
@@ -613,6 +614,15 @@ func unmountVault(v *vaultState) error {
 	return nil
 }
 func (m *vaultManager) lock(id string) error {
+	return m.lockMode(id, false)
+}
+
+// Explicit locking does not wait for users of the decrypted filesystem.
+func (m *vaultManager) lockImmediately(id string) error {
+	return m.lockMode(id, true)
+}
+
+func (m *vaultManager) lockMode(id string, immediate bool) error {
 	if m.remote != nil {
 		return m.remote.action(id, "lock", nil)
 	}
@@ -622,13 +632,32 @@ func (m *vaultManager) lock(id string) error {
 	if v == nil {
 		return ErrUnsafe
 	}
-	if e := vaultHook(v.config.StopClient, v.config.ID); e != nil {
-		v.fault = true
-		return e
+	var err error
+	if immediate {
+		// Only the owned filesystem daemon is ended, not application operations.
+		if v.cmd != nil {
+			_ = v.cmd.Process.Kill()
+			v.cmd = nil
+		}
+		if mounted(v.config.Mount, "") {
+			err = unix.Unmount(v.config.Mount, unix.MNT_FORCE|unix.MNT_DETACH)
+			if err != nil && !mounted(v.config.Mount, "") {
+				err = nil
+			}
+		}
+		if err == nil {
+			v.unlocked = false
+		}
+	} else {
+		if e := vaultHook(v.config.StopClient, v.config.ID); e != nil {
+			v.fault = true
+			return e
+		}
+		err = unmountVault(v)
 	}
-	if e := unmountVault(v); e != nil {
+	if err != nil {
 		v.fault = true
-		return e
+		return err
 	}
 	v.fault = false
 	anyOpen := false
@@ -750,14 +779,13 @@ func (s *Service) vaultRoutes(mux *http.ServeMux) {
 				reply(w, 200, s.vaults.status())
 				return
 			}
-			// Cancel workers first. The caller retries after their current I/O has
-			// drained; TryLock avoids holding an HTTP connection indefinitely.
 			if action == "lock" {
-				s.mu.Lock()
-				for _, stop := range s.copyCancels {
-					stop()
+				if e := s.vaults.lockImmediately(r.PathValue("id")); e != nil {
+					fail(w, e)
+					return
 				}
-				s.mu.Unlock()
+				reply(w, 200, s.vaults.status())
+				return
 			}
 			if !s.vaultGate.TryLock() {
 				fail(w, ErrVaultBusy)

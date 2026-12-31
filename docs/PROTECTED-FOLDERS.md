@@ -37,7 +37,9 @@ peer is unreachable. An offline/restarted member stays locked until another
 explicit Unlock; no recovery key or unlock retry is stored. Lock generations,
 acknowledgments and bounded command IDs are durably stored in the broker's private
 `protection-session.json`; pending locks reconcile on reconnect, and a newer lock
-rejects stale unlocks. Busy mounts retain pending lock intent for broker retry.
+rejects stale unlocks. Explicit Lock closes the decrypted filesystems without
+waiting for active operations. Failed filesystem closure retains pending intent
+for broker retry.
 The API stores bounded, key-free command receipts in `protection-receipts.json`
 under its private state directory. These pin transport retries to the original
 member boots and lock generations, so a lost reply cannot turn an old Unlock
@@ -149,11 +151,14 @@ Protection is one server-wide session per connection. The Protected folders
 screen contains key controls and a single Lock/Unlock control, without folder
 names or a folder list. Imported keys can unlock immediately; backup acknowledgment
 is required only before creating a folder with a newly generated key.
-Manual transitions wait up to ten seconds for filesystem leases to drain, without
-holding the broker request mutex. Idle event subscriptions do not retain leases;
-actual watcher reads and event delivery are checked separately. Active transfers
-can still defer locking. Normal unmounts, closed private mounts and exited
-children are required before reporting success; there are no forced/lazy unmounts.
+Explicit Lock bypasses filesystem reader leases, worker completion, client-stop
+hooks, preliminary peer status/activity requests and background synchronization
+waits. It ends the owned decrypted-filesystem daemon and detaches its mounts;
+it does not inspect or cancel application operations, or send them synthetic
+errors. Subsequent I/O may fail naturally. Ordinary files remain independent.
+Unlock still waits up to ten seconds for filesystem leases without holding the
+broker request mutex. Automatic inactivity locking retains its existing
+lease checks and normal unmount behavior.
 The location and metadata key buffers are cleared after the session closes.
 
 Registry version 2 stores root names, paths, previous paths and pending relocation

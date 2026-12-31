@@ -277,6 +277,10 @@ func (s *Service) groupStatus(local protectionSyncSnapshot, localErr error, remo
 	return result
 }
 func (s *Service) protectionGroupHTTP(w http.ResponseWriter, r *http.Request, action string) {
+	if action == "lock" {
+		s.lockProtectionGroupHTTP(w, r)
+		return
+	}
 	var input struct {
 		Key string `json:"key"`
 	}
@@ -326,9 +330,6 @@ func (s *Service) protectionGroupHTTP(w http.ResponseWriter, r *http.Request, ac
 
 	// Local transition remains available even if the peer is unreachable.
 	local, localErr = s.localProtectionSession(&cmd)
-	if action == "lock" && localErr == nil {
-		cmd.Epochs = local.Epochs
-	}
 	if remoteErr == nil {
 		cmd.TargetBoot = originalPeerBoot
 		ctx, cancel = context.WithTimeout(r.Context(), 45*time.Second)
@@ -356,4 +357,28 @@ func (s *Service) protectionGroupHTTP(w http.ResponseWriter, r *http.Request, ac
 		return
 	}
 	reply(w, 200, result)
+}
+
+// A received Lock goes directly to the local broker. Reader leases, peer
+// discovery, activity exchanges and background synchronization are not prerequisites.
+func (s *Service) lockProtectionGroupHTTP(w http.ResponseWriter, r *http.Request) {
+	id := key(r)
+	if !validProtectionID(id) {
+		id = ID()
+	}
+	cmd := protectionSyncCommand{Action: "lock", ID: id, Origin: s.config.ServerID}
+	local, localErr := s.localProtectionSession(&cmd)
+	cmd.Epochs = local.Epochs
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	remote, remoteErr := s.protectionPeer(ctx, &cmd)
+	cancel()
+	if localErr != nil && remoteErr != nil {
+		fail(w, localErr)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/v1/vaults/") {
+		reply(w, 200, s.vaults.status())
+		return
+	}
+	reply(w, 200, s.groupStatus(local, localErr, remote, remoteErr))
 }

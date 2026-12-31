@@ -311,18 +311,29 @@ func (b *mountBroker) protectionSyncHTTP(w http.ResponseWriter, r *http.Request)
 		brokerFail(w, ErrConflict)
 		return
 	}
-	if b.protectionSyncSeen(cmd.Action + ":" + cmd.ID) {
+	if b.protectionSyncSeen(cmd.Action+":"+cmd.ID) && !(cmd.Action == "lock" && b.protectionSync.disk.Pending) {
 		result := b.protectionSyncSnapshot(time.Now())
 		b.mu.Unlock()
 		reply(w, 200, result)
 		return
 	}
 	if cmd.Action == "lock" {
-		if err := b.protectionSyncLockIntent(cmd.ID, cmd.Origin, cmd.Epochs); err != nil {
-			b.mu.Unlock()
+		intentErr := b.protectionSyncLockIntent(cmd.ID, cmd.Origin, cmd.Epochs)
+		lockErr := b.lockAllImmediately()
+		err := errors.Join(intentErr, lockErr)
+		if err == nil {
+			next := b.protectionSync.disk
+			next.Pending = false
+			err = b.protectionSyncPersist(next)
+		}
+		result := b.protectionSyncSnapshot(time.Now())
+		b.mu.Unlock()
+		if err != nil {
 			brokerFail(w, err)
 			return
 		}
+		reply(w, 200, result)
+		return
 	}
 	b.mu.Unlock()
 	gate, err := b.exclusiveContext(r.Context())
