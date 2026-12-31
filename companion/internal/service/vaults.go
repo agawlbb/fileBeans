@@ -3,10 +3,8 @@ package service
 // Vaults use the standard gocryptfs forward format. No fileBeans-specific
 // encryption is applied to file contents or names.
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -414,6 +412,9 @@ func (m *vaultManager) unlock(id string, key []byte, initialize bool) error {
 			return e
 		}
 	}
+	if e = removeVaultWrappedKey(v.config); e != nil {
+		return e
+	}
 	cipherArgument := v.config.Cipher
 	var extra []*os.File
 	if v.config.cipherDirectory != nil {
@@ -584,10 +585,10 @@ func (m *vaultManager) prepareInitialization(v VaultConfig, key []byte) error {
 	if e == nil {
 		return nil
 	}
-	if !errors.Is(e, os.ErrNotExist) || len(entries) != 0 {
+	if !errors.Is(e, os.ErrNotExist) {
 		return ErrConflict
 	}
-	return initializeVaultCipherPinned(v.Gocryptfs, v.Cipher, key, v.cipherDirectory)
+	return initializeVaultCipherPinned(v.Cipher, v.cipherDirectory)
 }
 func unmountVault(v *vaultState) error {
 	if mounted(v.config.Mount, "") {
@@ -858,12 +859,6 @@ func (s *Service) sensitiveRecord(b []byte) bool {
 	return e != nil || len(sources) > 0
 }
 
-// gocryptfs reads the discarded config password first, then the master key,
-// one line at a time from stdin. Neither secret is passed in argv or a file.
-func initializeVaultCipher(binary, directory string, key []byte) error {
-	return initializeVaultCipherPinned(binary, directory, key, nil)
-}
-
 func vaultCipherDirectory(v VaultConfig) string {
 	if v.cipherDirectory != nil {
 		return brokerFD(v.cipherDirectory)
@@ -885,32 +880,4 @@ func writeVaultRecovery(v VaultConfig) error {
 		return e
 	}
 	return f.Sync()
-}
-
-func initializeVaultCipherPinned(binary, directory string, key []byte, pinned *os.File) error {
-	password := make([]byte, 32)
-	if _, e := rand.Read(password); e != nil {
-		return e
-	}
-	defer clear(password)
-	input := []byte(hex.EncodeToString(password) + "\n" + hex.EncodeToString(key) + "\n")
-	defer clear(input)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	argument := directory
-	var extra []*os.File
-	if pinned != nil {
-		argument = "/proc/self/fd/3"
-		extra = []*os.File{pinned}
-	}
-	cmd := exec.CommandContext(ctx, binary, "-init", "-masterkey=stdin", argument)
-	cmd.ExtraFiles = extra
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
-	cmd.Stdin = bytes.NewReader(input)
-	cmd.Stdout = io.Discard
-	cmd.Stderr = io.Discard
-	if cmd.Run() != nil {
-		return errVault
-	}
-	return nil
 }

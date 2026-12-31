@@ -205,7 +205,7 @@ func TestGocryptfsMasterKeyInitializationCompatibility(t *testing.T) {
 	}
 	key := bytes.Repeat([]byte{0x42}, 32)
 	cipher := t.TempDir()
-	if e := initializeVaultCipher(binary, cipher, key); e != nil {
+	if e := initializeVaultCipher(cipher); e != nil {
 		t.Fatal(e)
 	}
 	var e error
@@ -224,9 +224,16 @@ func TestGocryptfsMasterKeyInitializationCompatibility(t *testing.T) {
 	var config struct {
 		Version      int
 		FeatureFlags []string
+		EncryptedKey []byte
 	}
 	if json.Unmarshal(b, &config) != nil || config.Version != 2 {
 		t.Fatal("unexpected filesystem format")
+	}
+	if len(config.EncryptedKey) != 0 || bytes.Contains(b, []byte("EncryptedKey")) {
+		t.Fatal("wrapped master key persisted in config")
+	}
+	if err := exec.Command(binary, "-info", cipher).Run(); err != nil {
+		t.Fatal("standard gocryptfs rejected public config", err)
 	}
 	for _, flag := range []string{"HKDF", "DirIV", "GCMIV128", "EMENames", "LongNames", "Raw64"} {
 		if !strings.Contains(strings.Join(config.FeatureFlags, ","), flag) {
@@ -268,6 +275,11 @@ func TestVaultInitializationCanRetryAfterMountFailure(t *testing.T) {
 // Explicit opt-in: executes real FUSE mounts with synthetic data only. This is
 // independent of fileBeans services, SQL, Keychain, or original server state.
 func TestGocryptfsIndependentRecovery(t *testing.T) {
+	t.Run("keyless", func(t *testing.T) { testGocryptfsIndependentRecovery(t, false) })
+	t.Run("legacy-wrapped-key-removal", func(t *testing.T) { testGocryptfsIndependentRecovery(t, true) })
+}
+
+func testGocryptfsIndependentRecovery(t *testing.T, legacy bool) {
 	if os.Getenv("FILEBEANS_TEST_FUSE") != "1" {
 		t.Skip("set FILEBEANS_TEST_FUSE=1 in a FUSE-capable test environment")
 	}
@@ -282,13 +294,26 @@ func TestGocryptfsIndependentRecovery(t *testing.T) {
 	key := bytes.Repeat([]byte{0x42}, 32)
 	code := recoveryCode(key)
 	cipher := t.TempDir()
-	if e = initializeVaultCipher(binary, cipher, key); e != nil {
-		t.Fatal(e)
+	if legacy {
+		// Reproduce the old initializer with a synthetic key only, then prove
+		// removing its actual wrapped key preserves independently recoverable data.
+		cmd := exec.Command(binary, "-init", "-masterkey=stdin", cipher)
+		cmd.Stdin = strings.NewReader("synthetic-test-only\n" + hex.EncodeToString(key) + "\n")
+		if e = cmd.Run(); e != nil {
+			t.Fatal(e)
+		}
+	} else {
+		if e = initializeVaultCipher(cipher); e != nil {
+			t.Fatal(e)
+		}
 	}
 	mount := func(cipher, path string, key []byte) func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		cmd := exec.CommandContext(ctx, binary, "-fg", "-nosyslog", "-masterkey=stdin", cipher, path)
 		cmd.Stdin = strings.NewReader(hex.EncodeToString(key) + "\n")
+		var diagnostics bytes.Buffer // Synthetic keys/data only in this test.
+		cmd.Stdout = &diagnostics
+		cmd.Stderr = &diagnostics
 		if e := cmd.Start(); e != nil {
 			cancel()
 			t.Fatal(e)
@@ -300,7 +325,7 @@ func TestGocryptfsIndependentRecovery(t *testing.T) {
 			select {
 			case <-done:
 				cancel()
-				t.Fatal("gocryptfs mount exited; check /dev/fuse and mount permissions")
+				t.Fatal("gocryptfs mount exited:", diagnostics.String())
 			default:
 			}
 			if time.Now().After(deadline) {
@@ -323,6 +348,13 @@ func TestGocryptfsIndependentRecovery(t *testing.T) {
 		t.Fatal(e)
 	}
 	stop()
+	if e = removeVaultWrappedKey(VaultConfig{Cipher: cipher}); e != nil {
+		t.Fatal("remove legacy wrapped key", e)
+	}
+	config, e := os.ReadFile(filepath.Join(cipher, "gocryptfs.conf"))
+	if e != nil || bytes.Contains(config, []byte("EncryptedKey")) {
+		t.Fatal("wrapped key retained", e)
+	}
 	// Simulate having only a backup of ciphertext and the portable recovery code.
 	backup := t.TempDir()
 	e = filepath.Walk(cipher, func(path string, info os.FileInfo, err error) error {

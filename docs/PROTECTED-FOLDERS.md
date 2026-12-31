@@ -101,9 +101,20 @@ fusermount3 -u /path/to/empty-mount
 
 No fileBeans account, database, original phone, or original VPS is needed. Use
 standard gocryptfs forward-mode AES-GCM/HKDF settings. Never put a real key in a
-command argument, shell history, environment variable, or password file. The
-standard config contains a wrapped copy of the key protected by a random,
-discarded configuration password; that password is not used for recovery.
+command argument, shell history, environment variable, or password file.
+New folders store only public gocryptfs format settings and a random directory
+IV. Initialization never receives the master key and never creates an
+`EncryptedKey` field. Unlock supplies the master key only through stdin.
+Legacy/imported configs have their wrapped `EncryptedKey` removed before mounting;
+public format settings and encrypted contents are preserved. Password-based
+unlock is unavailable; recovery still uses the existing device recovery code.
+
+For existing server configs, `scripts/remove-vault-wrapped-keys.py CONFIG...`
+previews removal; add `--apply` to remove wrapped keys without a server restart
+or copying the old config to a backup. Supply explicit `gocryptfs.conf` paths.
+This does not erase older filesystem blocks, snapshots or scheduled backups.
+The retired Pi extraction helper's file-based key entry has been removed;
+maintenance key entry must use a hidden terminal prompt and process pipes only.
 
 ## Automatic locking
 

@@ -149,12 +149,13 @@ ext4 and was removed along with the unused mount/backing file. Future preparatio
 must verify the bounded mount with `findmnt` **inside development** before any
 downloads or build work; a host-only check is insufficient.
 
-A user-supplied key file can be consumed directly on Pi without terminal entry:
-`bash /local_apps/filebeans_extract/key-file.sh JOB.json KEY_FILE`.
-Only the filename is in argv; contents stay in local process pipes. The original
-credential file is preserved. Both entry paths normalize recovery-code letter
-case before the worker validates the checksum. Do not run a second request while
-an inspection/extraction is active; the worker serves requests serially.
+Historical file-based key entry was retired on December 31, 2026, and
+`key-file.sh` was removed from source. Do not recreate a recovery-key file on a
+server. Maintenance entry uses the hidden terminal prompt in `key-entry.sh`
+and local process pipes. The historical preservation statements below describe
+the November operation; they do not establish that the key file still exists
+today. Do not run a second request while an inspection/extraction is active;
+the worker serves requests serially.
 
 ## Layout correction and listing issue — 2026-11-25
 

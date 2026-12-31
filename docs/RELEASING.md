@@ -1,3 +1,53 @@
+## Server key storage correction — December 31, 2026
+
+Owner accepted explicit mobile clipboard export and requested removal of the
+other two server-disk key paths. Clipboard behavior and all app source remain
+unchanged. Server source now initializes only public gocryptfs format metadata;
+the initializer receives no master key and never creates an `EncryptedKey`.
+Before mounting a legacy/imported config, the broker atomically removes that
+field while preserving public format settings. Interrupted public metadata
+initialization can resume without replacing the directory IV. The retired
+`companion/ops/ha-extract/key-file.sh` was removed; hidden terminal/pipe entry
+remains available. No server image was built or deployed for this source change.
+
+The separately authorized disk cleanup is applied and verified on the two VPS
+configs under `/folder/.filebeans-vaults/{fa6994bd38472a47f74f5499640b836f,
+73b9b29e822abb8476c4ababf7de0043}/gocryptfs.conf` and three Pi configs under
+`/mnt/ha-share/fileBeans/.filebeans-vaults/{639f8ece321e9342de4c57ba78ddea28,
+a11ae1b0a532d8712909d616ab4a0305,b4188719242de0d6ef445a55702c1333}/gocryptfs.conf`.
+The tested explicit-path migration removed only wrapped-key fields, creating
+no old-config backups. All five read back key-free and pass installed gocryptfs
+format validation. The existing API still started at
+2026-12-31T16:01:18.73162843Z, with zero restarts/OOM; no lock/unlock, encrypted
+file mutation or recovery-code access was performed. This does not claim erasure
+of historical filesystem blocks or scheduled backups.
+
+The November extraction notes say an existing user-supplied recovery-key file
+was preserved but give no path. Filename/size checks of accessible shared storage
+and Home Assistant config did not locate it; this is not evidence that it is
+absent from all Pi app-private storage. No plaintext recovery file was deleted.
+Automatic approval rejected the Terminal app `/token` read as a possible
+unintended authentication-material source; that route was not retried or
+bypassed. Additional private-storage inspection remains blocked pending approved
+access. The historical statement must not be treated as proof of a current file.
+
+Validation: two Python migration tests and focused Go vault/protection tests
+pass. Real gocryptfs 2.6.1 FUSE tests pass for a new key-free vault, independent
+recovery after removing an actual legacy wrapped synthetic key, broker folder
+lifecycle, and global inactivity locking. Synthetic checks ran with no network,
+2 GiB/no swap/two CPUs/256 PIDs and 3 GiB disk scratch; live metadata work used
+128 MiB/no swap/0.25 CPU/16 PIDs with explicit vault mounts. The initially
+misconfigured non-root test runtime failed both legacy/new FUSE mounts; using
+the existing harness's root user resolved it. No production keys were used.
+
+Task test container, `.build/key-storage-check`, its
+`.build/.key-storage-check.ext4` backing, compiler/test caches and binaries were
+removed. Live metadata containers and `.keyless-config-*` temporaries are absent.
+VM has 111 GiB free disk/about 9 GiB available memory. No disposable artifact is
+retained. Remaining: explicitly requested VPS/Pi server rollout to prevent future
+key-bearing configs, plus approved access to resolve the historical plaintext
+key-file claim. No mobile app build is needed.
+
 ## Video controls and fullscreen — TestFlight0.1.0(74) delivered
 
 
