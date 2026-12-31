@@ -1,3 +1,38 @@
+## Pi SSH pairing and recovery-file search — December 31, 2026
+
+At the owner's explicit request, added the VM's existing public SSH identity
+alongside the original Terminal & SSH authorized key. Read-back verifies both
+keys and unchanged remaining options/port. Restarted only `core_ssh` to apply
+the addition; direct SSH succeeds. The Pi host public identity matches the pinned
+client identity. The `filebeans-pi` alias is retained in vm-laptop's existing
+development SSH configuration; no private key was copied or generated.
+
+Bounded on-Pi, marker-only checks found no current recovery-code file in the
+accessible SSH app private data/root, `/homeassistant` (also `/config`),
+`/share/fileBeans` including ordinary Trash, `/app_configs`, `/local_apps`,
+`/media`, `/ssl`, or remaining temporary/system locations. The retired key-file
+helper required a canonical FBK1 file of at most 256 bytes; checks covered that
+format with case-insensitive prefix matching and returned paths only. Shell
+history has zero FBK1 markers and zero related maintenance/key-file commands.
+Immediate vault-store metadata was checked separately without traversing encrypted
+media. Integration code, credential files and scheduled backup repositories were
+excluded. These checks cover the SSH app's exposed mounts, not arbitrary private
+runtime volumes of other apps or historical backup contents.
+
+No current copy was located, so no plaintext key file was deleted. The original
+audit overstated the November preservation note: it was historical documentation,
+not verification of a current on-disk recovery file. The old note gives no path.
+This follow-up resolves the previous Terminal connection obstacle and records the
+actual search result without claiming absence from every possible server volume.
+
+All three Pi configs still read back without `EncryptedKey`; FileBeans remains
+started at version 0.1.8. No FileBeans restart, unlock, app build or server rollout
+was performed. Commands traveled over SSH stdin; no scanner, key copy, report or
+temporary data was staged on Pi/VM. The authorized SSH pairing and pinned trust
+state remain for continued administration. Pi has about 754 GiB available. The
+server prevention source from `d1b571d` still requires a separately requested
+VPS/Pi deployment; no mobile app build is needed.
+
 ## Server key storage correction — December 31, 2026
 
 Owner accepted explicit mobile clipboard export and requested removal of the
@@ -49,8 +84,9 @@ Task test container, `.build/key-storage-check`, its
 removed. Live metadata containers and `.keyless-config-*` temporaries are absent.
 VM has 111 GiB free disk/about 9 GiB available memory. No disposable artifact is
 retained. Remaining: explicitly requested VPS/Pi server rollout to prevent future
-key-bearing configs, plus a working Pi private-storage session to resolve the
-historical plaintext key-file claim. No mobile app build is needed. The owner
+key-bearing configs. The Pi SSH/search follow-up above supersedes the earlier
+Terminal access obstacle and records that no current plaintext file was found.
+No mobile app build is needed. The owner
 approved the shared status-register update; it was committed and pushed in
 vm-laptop as `4f8b143`.
 
