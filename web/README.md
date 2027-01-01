@@ -117,11 +117,21 @@ change was deployed to VPS and Pi in the same requested rollout. See
 No deployment or app build remains pending for these changes.
 
 
-## Web Lock and Unlock — prepared January 1, 2027
+## Web Lock and Unlock — deployed January 1, 2027
 
-Implemented and verified locally; frontend deployment remains pending an explicit
-request. Publish web/index.php, app.js, backend.php and style.css for this change.
+Source afbaaff deployed and verified at the owner's request around 13:02 UTC.
+Published web/index.php, app.js, backend.php and style.css; all four hashes match
+in the running PHP frontend. No deployment remains pending for these controls.
 The API/server containers and native app are unchanged; no image or app build is
 needed. Syntax checks and the extended gateway/client fixtures pass, including
 key clearing, command authentication/CSRF, routing, failures, concurrent Lock,
 ordinary playback and continued blocking of status/inventory/event routes.
+
+Live PHP gateway VPS/Pi source/listing reads return 200; empty Unlock requests
+forward to the existing API and return 400 before any unlock. Anonymous command
+POSTs require website login (302); portal/API/JavaScript guards and signin.php
+pass. The two command routes are allowed; status/inventory/event routes remain
+blocked. No real key or production Lock/Unlock state change was used for checking.
+All 15 containers retained their identities/start times/images/restarts/OOM state;
+frontend healthy. No image build or service restart. Atomic installation files
+were removed, no archive or on-disk rollback copy retained. See the release record.

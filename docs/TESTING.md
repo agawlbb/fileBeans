@@ -1819,7 +1819,19 @@ production service, credentials or files. Coverage includes:
   file/transfer/Trash/permission checks continue to pass.
 
 These are local fixtures, not real-key or browser-codec production acceptance.
-Only the PHP frontend needs deployment after a separate explicit request; no
-FileBeans API, container or native app change/build is required. Disposable PHP
+The owner-requested PHP frontend deployment of afbaaff completed on January 1,
+2027. No FileBeans API, container or native app change/build was required. Disposable PHP
 fixture files are removed by the test's TemporaryDirectory cleanup; no generated
 artifact is retained.
+
+
+Deployment checks (January 1, 2027, approximately 13:02 UTC): all four frontend
+runtime hashes match afbaaff, PHP syntax and command allowlist checks pass. VPS/Pi
+source/listing GETs through the live PHP forwarding code return 200; empty Unlock
+POSTs return the existing API's 400 without a recovery key or unlock. Anonymous
+Lock/Unlock POSTs and portal/API/JavaScript GETs redirect to sign-in (302), with
+signin.php 200. All 15 container identities/start times/images/restarts/OOM states
+are unchanged and the frontend is healthy. No real-key, authenticated-browser or
+production Lock state-change check was performed; dialog/concurrency/playback
+behavior remains covered by the local fixtures above. Atomic temporary files are
+absent, no deployment artifact retained and no deployment/app build remains pending.

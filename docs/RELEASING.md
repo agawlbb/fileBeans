@@ -3943,3 +3943,28 @@ were removed after reference checks. The current registry has eight blobs totali
 exports, caches, copied tools and the prior storage helper/control file were
 removed. Shared builder state restored and worker stopped; VM 111 GiB and VPS
 31 GiB free. No disposable artifact, deployment or app build remains pending.
+
+
+## Web Lock and Unlock deployed — January 1, 2027
+
+Owner-requested deployment of fileBeans afbaaff finished and verified at roughly
+13:02 UTC. Published only index.php, app.js, backend.php and style.css under
+/opt/services/filebeans/web. All four hashes match source inside the running
+PHP frontend; deployed PHP syntax and command allowlist checks pass.
+
+Live PHP forwarding checks return 200 for VPS/Pi sources and root listings.
+Empty Unlock requests reach the existing API and return 400 before unlocking;
+no recovery key, real Unlock or Lock state change was used. The two POST command
+routes are allowed; protection status/inventory/event routes remain blocked.
+Anonymous Lock/Unlock requests and portal/API/JavaScript access require website
+login (302), while signin.php returns 200. Dialog clearing, concurrency and
+ordinary playback were verified with the extended local fixtures before rollout;
+no authenticated-browser or real-key production acceptance was performed.
+
+All 15 container IDs/start times/images/restart counts/OOM states are unchanged;
+frontend healthy. No API/Pi image build, container restart, configuration change
+or native app build. Four source files were streamed in memory (256 KiB payload
+ceiling), installed atomically with in-memory rollback handling, and verified.
+Exact /opt/services/filebeans/web/.{index.php,app.js,backend.php,style.css}.afbaaff.tmp
+paths are absent; no transfer archive, script, on-disk rollback or VM scratch
+retained. VM 111 GiB/VPS 31 GiB free. No deployment or app build remains pending.
