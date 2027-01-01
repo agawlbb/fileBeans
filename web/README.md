@@ -21,7 +21,15 @@ managed source-root Trash directory is excluded from normal listings and copy/
 move destinations. A separate Trash entry at the source root opens the existing
 managed Trash view; ordinary nested folders named Trash remain normal folders.
 File/folder icons and thumbnails open the same item as its filename. There are
-no protection controls, inventories, status notifications or event subscriptions.
+no protection inventories, status notifications or event subscriptions.
+The header has Lock and Unlock controls using the existing mobile endpoints.
+Unlock accepts the complete FBK1 recovery code in a masked dialog; the field
+clears on submission, cancellation, dismissal and page exit. The code is sent
+only in the POST body and is not saved by the client. Lock sends its request
+without confirmation or waiting for other file or Unlock requests. Both commands
+refresh the ordinary listing after completion and use existing request errors.
+Pi routes through Pi; VPS and Drive route through VPS. Existing server-side
+group synchronization remains authoritative, including when Drive is selected.
 An unavailable folder returns to its parent
 on the next listing request. Navigation, Refresh and returning to the tab request
 current listings; an idle tab sends no polling or heartbeat requests. Transfer
@@ -33,8 +41,10 @@ PHP reuses the website's current Firebase session and CSRF helpers. Existing API
 credentials stay in private frontend configuration and never enter browser code,
 storage or media URLs. PHP forwards only the existing routes the client needs,
 including original-byte streams with Range and HEAD support. It does not expose
-the protection or vault management APIs. Existing API authorization and read-lease
-behavior remain authoritative.
+protection status, vault inventory or event APIs. Only the existing
+`POST /protection/lock` and `POST /protection/unlock` command routes are added
+to the allowlist, with existing login, same-origin and CSRF checks. Existing
+API authorization and read-lease behavior remain authoritative.
 
 ## Hosting
 
@@ -105,3 +115,13 @@ configured server connections pass. The separate dd4a371 immediate-Lock API/brok
 change was deployed to VPS and Pi in the same requested rollout. See
 [the release record](../docs/RELEASING.md#source-selector-and-immediate-lock-deployed--december-31-2026).
 No deployment or app build remains pending for these changes.
+
+
+## Web Lock and Unlock — prepared January 1, 2027
+
+Implemented and verified locally; frontend deployment remains pending an explicit
+request. Publish web/index.php, app.js, backend.php and style.css for this change.
+The API/server containers and native app are unchanged; no image or app build is
+needed. Syntax checks and the extended gateway/client fixtures pass, including
+key clearing, command authentication/CSRF, routing, failures, concurrent Lock,
+ordinary playback and continued blocking of status/inventory/event routes.

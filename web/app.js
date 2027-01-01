@@ -49,9 +49,13 @@ async function sources(server) {
   if (capabilities.driveConnected) scopes.push({id: 'drive', label: 'Google Drive', permissions: {view: true, download: true, modify: capabilities.driveWriteAccess, create: capabilities.driveWriteAccess, delete: capabilities.driveWriteAccess}});
   return {scopes, capabilities};
 }
-async function sourceConnection(choice) {
+function sourceServer(choice) {
   const server = {pi: 'pi', vps: 'vps', drive: 'vps'}[choice];
   if (!server) throw new Error('Source unavailable');
+  return server;
+}
+async function sourceConnection(choice) {
+  const server = sourceServer(choice);
   const result = await sources(server);
   const scope = result.scopes.find(scope => choice === 'drive' ? scope.id === 'drive' : scope.id !== 'drive');
   if (!scope) throw new Error('Source unavailable');
@@ -169,6 +173,17 @@ async function changeSource() {
   const root = state.source === 'drive' ? '@drive' : result.scope.scope || '/';
   await navigate(root, [{name: $('source').selectedOptions[0]?.textContent || state.choice, path: root}]);
   if (!$('jobs').hidden) await loadJobs();
+}
+function closeUnlock() {
+  $('unlock-key').value = '';
+  $('unlock-dialog').close();
+}
+async function changeProtection(action, data) {
+  error();
+  const request = api(`/protection/${action}`, {server: sourceServer($('source').value), method: 'POST', data});
+  if (data) data.key = '';
+  await request;
+  if (state.source) await loadEntries();
 }
 function thumbnailURL(item) {
   return state.source === 'drive' ? url(`/drive/files/${encodeURIComponent(item.path)}/thumbnail`) : url('/fs/thumbnail', {source: state.source, path: item.path});
@@ -349,6 +364,16 @@ async function resumeUpload() {
 }
 $('source').onchange = () => run(changeSource);
 $('refresh').onclick = () => run(async () => { await loadEntries(); if (!$('jobs').hidden) await loadJobs(); });
+$('lock').onclick = () => run(() => changeProtection('lock'));
+$('unlock').onclick = () => { $('unlock-key').value = ''; $('unlock-dialog').showModal(); };
+$('unlock-form').onsubmit = event => {
+  event.preventDefault();
+  const data = {key: $('unlock-key').value};
+  closeUnlock();
+  return run(() => changeProtection('unlock', data));
+};
+$('unlock-cancel').onclick = closeUnlock;
+for (const event of ['cancel', 'close']) $('unlock-dialog').addEventListener(event, () => { $('unlock-key').value = ''; });
 $('filter').oninput = render; $('sort').onchange = () => { localStorage.setItem('filebeans-sort', $('sort').value); render(); };
 $('view').onclick = () => { const grid = $('listing').classList.toggle('grid'); $('listing').classList.toggle('list', !grid); $('view').textContent = grid ? 'List' : 'Grid'; localStorage.setItem('filebeans-view', grid ? 'grid' : 'list'); };
 $('sort').value = localStorage.getItem('filebeans-sort') || 'name';
@@ -369,5 +394,5 @@ $('destination').addEventListener('cancel', () => { destination = null; }); $('d
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) run(async () => { await loadEntries(); if (!$('jobs').hidden) await loadJobs(); });
 });
-window.addEventListener('pagehide', clearPreview);
+window.addEventListener('pagehide', () => { clearPreview(); closeUnlock(); });
 run(changeSource);

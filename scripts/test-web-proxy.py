@@ -100,6 +100,8 @@ function vpsJsonError($code, $error, $status=403): never { http_response_code($s
         assert response.status == 200 and '<title>fileBeans</title>' in page
         assert 'vps-fixture-token' not in page and 'pi-fixture-token' not in page
         assert 'fixture-csrf' in page
+        assert 'id="lock"' in page and 'id="unlock"' in page
+        assert 'id="unlock-key" type="password" autocomplete="off"' in page
         assert 'id="server"' not in page and 'id="destination-server"' not in page
         assert '<label for="source">Source</label>' in page
         for label, value in [('Pi', 'pi'), ('VPS', 'vps'), ('Drive', 'drive')]:
@@ -110,8 +112,10 @@ function vpsJsonError($code, $error, $status=403): never { http_response_code($s
         assert request('/fs/sources', server='pi')[0] == 200
         assert requests[-1][2]['Authorization'] == 'Bearer pi-fixture-token'
         before = len(requests)
-        for route in ['/protection', '/vaults', '/browser/events', '/datasets/events', '/drive/files/%2e%2e', '/drive/files/%2e%2e/content']:
+        for route in ['/protection', '/protection/lock', '/protection/unlock', '/vaults', '/browser/events', '/datasets/events', '/drive/files/%2e%2e', '/drive/files/%2e%2e/content']:
             assert request(route)[0] == 404, route
+        for route in ['/protection/lock', '/protection/unlock']:
+            assert request(route, 'HEAD')[0] == 404
         assert len(requests) == before
         for method in ['GET', 'HEAD']:
             status, headers, data = request('/fs/content', method, headers={'Range': 'bytes=3-6'}, extra='&source=samba&path=%2Fmovie.mp4')
@@ -144,8 +148,27 @@ function vpsJsonError($code, $error, $status=403): never { http_response_code($s
             assert request('/jobs/abcdef0123456789/' + action, 'POST', '{}', write_headers)[0] == 200
         for route in ['/trash', '/trash/fixture/restore', '/trash/fixture/purge', '/drive/mutations']:
             assert request(route, 'POST', '{}', write_headers)[0] == 200
-        assert request('/protection/unlock', 'POST', '{}', write_headers)[0] == 404
-        print('Web proxy: sign-in dispatch, VPS/Pi selection, original-byte ranges/HEAD/downloads, writes, uploads, transfers and Trash passed.')
+        for route in ['/protection/lock', '/protection/unlock']:
+            before = len(requests)
+            assert request(route, 'POST', '{}', write_headers, authenticated=False)[0] == 302
+            for bad_headers in [{}, {**write_headers, 'Origin': 'https://evil.invalid'}, {**write_headers, 'X-CSRF-Token': 'stale'}]:
+                assert request(route, 'POST', '{}', bad_headers)[0] == 403
+            assert len(requests) == before
+            for server in ['vps', 'pi']:
+                payload = '{"key":"FBK1:synthetic-test-code"}' if route.endswith('/unlock') else None
+                status, headers, _ = request(route, 'POST', payload, write_headers, server=server)
+                assert status == 200 and headers['Cache-Control'] == 'private, no-store'
+                method, path, forwarded, body = requests[-1]
+                assert method == 'POST' and path == '/v1'+route
+                assert body == (payload.encode() if payload else b'')
+                assert forwarded['Authorization'] == 'Bearer '+server+'-fixture-token'
+                assert forwarded['Idempotency-Key'] == 'fixture-idempotency-key'
+                assert 'Cookie' not in forwarded and 'X-CSRF-Token' not in forwarded
+        before = len(requests)
+        for route in ['/protection', '/protection/status', '/protection/unlock/extra', '/vaults/fixture/unlock']:
+            assert request(route, 'POST', '{}', write_headers)[0] == 404
+        assert len(requests) == before
+        print('Web proxy: authenticated/CSRF-protected Lock and Unlock, VPS/Pi routing, blocked inventory routes, streaming and existing file operations passed.')
 finally:
     if process is not None:
         process.terminate()

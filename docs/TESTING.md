@@ -1796,3 +1796,30 @@ Deployment staging, superseded images/registry entries and VM scratch are remove
 See [the release record](RELEASING.md#source-selector-and-immediate-lock-deployed--december-31-2026)
 for image identities, rollout and cleanup details. Browser codec playback remains
 manual acceptance; no deployment or app build is pending for these changes.
+
+
+## Web Lock and Unlock controls (January 1, 2027)
+
+PHP syntax checks for backend.php, api.php and index.php, JavaScript syntax,
+`python3 scripts/test-web-proxy.py` and `node scripts/test-web-interface.mjs`
+pass through VM development. Disposable fixtures use synthetic keys and no
+production service, credentials or files. Coverage includes:
+
+- Only POST Lock/Unlock added to the gateway; missing login, wrong origin and
+  missing/stale CSRF never reach the upstream. Bodies, credentials, idempotency
+  and VPS/Pi routing are checked; status/inventory/event routes stay blocked.
+- Masked key input, no request on opening/cancel/dismiss, clearing before sending
+  and on page exit, and no key in request URLs or client storage. Invalid-key and
+  unavailable-server responses use the existing errors without echoing key data.
+- Lock completes while a file deletion or Unlock request remains pending; a
+  fenced late Unlock cannot change the selected source. Both command routes use
+  Pi/VPS/Drive's existing connection mapping, including read-only Drive views.
+- Listings refresh after successful commands, locked folders disappear, ordinary
+  media stays open and playing, and an idle client sends no requests. Existing
+  file/transfer/Trash/permission checks continue to pass.
+
+These are local fixtures, not real-key or browser-codec production acceptance.
+Only the PHP frontend needs deployment after a separate explicit request; no
+FileBeans API, container or native app change/build is required. Disposable PHP
+fixture files are removed by the test's TemporaryDirectory cleanup; no generated
+artifact is retained.

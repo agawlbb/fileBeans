@@ -19,7 +19,7 @@ class Element extends EventTarget {
   cloneNode() { return new globalThis.Option(this.textContent, this.value); }
   click() { if (!this.disabled) return this.onclick ? this.onclick() : this.parent?.click(); }
   showModal() { this.open = true; }
-  close() { this.open = false; }
+  close() { this.open = false; this.dispatchEvent(new Event('close')); }
   querySelectorAll(selector) { return this.children.flatMap(child => [...(selector.split(',').includes(child.tagName) ? [child] : []), ...child.querySelectorAll(selector)]); }
 }
 class Media extends Element {
@@ -39,7 +39,8 @@ globalThis.document = document;
 globalThis.window = new EventTarget(); window.open = () => {};
 globalThis.HTMLMediaElement = Media; globalThis.HTMLVideoElement = Video;
 globalThis.Option = class extends Element { constructor(label, value) { super('option'); this.textContent = label; this.value = value; } };
-globalThis.localStorage = {getItem: () => null, setItem() {}};
+const saved = [];
+globalThis.localStorage = {getItem: () => null, setItem: (...entry) => saved.push(entry)};
 let promptValue = ''; globalThis.prompt = () => promptValue; globalThis.confirm = () => true;
 element('source').add(new Option('Pi', 'pi')); element('source').add(new Option('VPS', 'vps')); element('source').add(new Option('Drive', 'drive')); element('source').value = 'vps';
 element('sort').value = 'name'; element('jobs').hidden = true;
@@ -49,6 +50,8 @@ let locked = true, folderName = 'Docs', uploaded = false, writeAccess = true;
 const uploads = new Map();
 let interruptUpload = false;
 let deletionGate = null;
+let unlockGate = null, protectionFailure = 0;
+const recoveryCode = 'FBK1:synthetic-web-fixture-code';
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture');
   assert.equal(url.pathname, '/filebeans/api.php', 'client requested a new endpoint');
@@ -56,6 +59,27 @@ const server = createServer(async (req, res) => {
   const body = Buffer.concat(chunks); const route = url.searchParams.get('route');
   requests.push({route, method: req.method, server: url.searchParams.get('server'), query: url.searchParams, headers: req.headers, body});
   const json = value => { res.writeHead(200, {'Content-Type': 'application/json'}); res.end(JSON.stringify(value)); };
+  if (['/protection/lock', '/protection/unlock'].includes(route)) {
+    assert.equal(req.method, 'POST');
+    assert.equal(req.headers['x-csrf-token'], 'fixture-csrf');
+    assert.ok(req.headers['idempotency-key']);
+    assert.equal(url.searchParams.has('key'), false);
+    const fail = status => { res.writeHead(status, {'Content-Type': 'application/json'}); res.end(JSON.stringify({error: `Fixture failure ${recoveryCode}`})); };
+    if (protectionFailure) { const status = protectionFailure; protectionFailure = 0; fail(status); return; }
+    if (route === '/protection/unlock') {
+      assert.deepEqual(JSON.parse(body), {key: recoveryCode});
+      if (unlockGate) {
+        const gate = unlockGate; gate.called = true; await gate.wait; unlockGate = null;
+        if (gate.locked) { fail(409); return; }
+      }
+      locked = false;
+    } else {
+      assert.equal(body.length, 0);
+      if (unlockGate?.called) unlockGate.locked = true;
+      locked = true;
+    }
+    return json({state: locked ? 'locked' : 'unlocked', groupState: locked ? 'locked' : 'unlocked', members: []});
+  }
   if (route === '/fs/sources') return json({scopes: [{name: 'samba', scope: '/', permissions: {view: true, modify: true, create: true, delete: true, download: true}}]});
   if (route === '/capabilities') return json({driveConnected: true, driveWriteAccess: writeAccess, serverId: url.searchParams.get('server')});
   if (route === '/fs/resources') {
@@ -123,6 +147,15 @@ function openIcon(name) {
   return row.children.find(child => child.className === 'open-icon');
 }
 function home() { return element('breadcrumbs').children[0].click(); }
+function submitUnlock() {
+  element('unlock').click(); element('unlock-key').value = recoveryCode;
+  let prevented = false;
+  const result = element('unlock-form').onsubmit({preventDefault() { prevented = true; }});
+  assert.equal(prevented, true);
+  assert.equal(element('unlock-key').value, '');
+  assert.equal(element('unlock-dialog').open, false);
+  return result;
+}
 try {
   await import('../web/app.js');
   await settled(() => element('listing').children.length === 5, 'initial browsing');
@@ -131,6 +164,22 @@ try {
   assert.equal(element('special-folders').hidden, false);
   assert.ok(!element('listing').children.some(row => row.children.some(child => child.textContent === 'Trash')));
   const count = requests.length; await new Promise(resolve => setTimeout(resolve, 100)); assert.equal(requests.length, count, 'idle interface issued requests');
+  element('unlock').click(); assert.equal(element('unlock-dialog').open, true);
+  element('unlock-key').value = recoveryCode; element('unlock-cancel').click();
+  assert.equal(element('unlock-key').value, ''); assert.equal(element('unlock-dialog').open, false);
+  element('unlock').click(); element('unlock-key').value = recoveryCode;
+  element('unlock-dialog').dispatchEvent(new Event('cancel')); element('unlock-dialog').close();
+  assert.equal(element('unlock-key').value, '');
+  element('unlock').click(); element('unlock-key').value = recoveryCode; element('unlock-dialog').close();
+  assert.equal(element('unlock-key').value, '');
+  assert.equal(requests.length, count, 'opening or cancelling Unlock made a request');
+  for (const status of [400, 503]) {
+    protectionFailure = status; await submitUnlock();
+    assert.equal(element('unlock-key').value, '');
+    assert.equal(element('error').textContent, status === 400 ? 'Invalid request' : 'Server unavailable');
+    assert.ok(!element('error').textContent.includes(recoveryCode));
+  }
+  await element('lock').click(); assert.equal(element('error').textContent, '');
   await openIcon('Docs').children[0].click();
   assert.equal(requests.findLast(request => request.route === '/fs/resources').query.get('path'), '/Docs');
   assert.equal(element('special-folders').hidden, true);
@@ -144,9 +193,9 @@ try {
   select('New folder'); promptValue = 'Renamed'; await element('rename').click(); assert.equal(folderName, 'Renamed');
   await open('Audio.wav'); assert.equal(element('preview').open, true); const audio = element('media').children.find(child => child.tagName === 'audio'); assert.ok(audio.controls); assert.ok(audio.src.includes('route=%2Ffs%2Fcontent'));
   audio.paused = false; await audio.onplay?.(); audio.currentTime = 61; await audio.ontimeupdate?.(); await audio.onseeked?.();
-  locked = false; await element('refresh').click();
+  await submitUnlock(); assert.equal(locked, false);
   assert.equal(element('preview').open, true);
-  locked = true; await element('refresh').click();
+  await element('lock').click(); assert.equal(locked, true);
   assert.equal(element('preview').open, true, 'locking unrelated folders closed ordinary playback');
   assert.equal(audio.paused, false);
   assert.ok(!requests.some(request => request.route === '/datasets/activity'));
@@ -231,6 +280,8 @@ try {
   const gate = {called: false}; gate.wait = new Promise(resolve => { gate.release = resolve; }); deletionGate = gate;
   const startDelete = requests.length, deleting = element('delete').click();
   await settled(() => gate.called, 'first deletion');
+  await element('lock').click();
+  assert.equal(requests.findLast(request => request.route === '/protection/lock').server, 'pi', 'Lock did not run while a file operation was pending');
   element('source').value = 'vps'; await element('source').onchange();
   gate.release(); await deleting;
   const deletes = requests.slice(startDelete).filter(request => request.route === '/trash' && request.method === 'POST');
@@ -243,11 +294,37 @@ try {
   assert.equal(element('rename').disabled, true);
   assert.equal(element('upload').disabled, true);
   assert.equal(element('delete').disabled, true);
-  assert.ok(requests.every(request => !/protection|vault|events/.test(request.route)));
+  for (const choice of ['pi', 'vps', 'drive']) {
+    element('source').value = choice; await element('source').onchange();
+    await submitUnlock();
+    assert.equal(requests.findLast(request => request.route === '/protection/unlock').server, choice === 'pi' ? 'pi' : 'vps');
+    await element('lock').click();
+    assert.equal(requests.findLast(request => request.route === '/protection/lock').server, choice === 'pi' ? 'pi' : 'vps');
+    if (choice !== 'drive') assert.ok(!element('listing').children.some(row => row.children.some(child => child.textContent === 'Private')));
+  }
+  element('source').value = 'pi'; await element('source').onchange();
+  const pending = {called: false}; pending.wait = new Promise(resolve => { pending.release = resolve; }); unlockGate = pending;
+  const unlocking = submitUnlock();
+  await settled(() => pending.called, 'pending Unlock');
+  assert.equal(element('lock').disabled, false);
+  await element('lock').click(); assert.equal(pending.locked, true);
+  element('source').value = 'drive'; await element('source').onchange();
+  pending.release(); await unlocking;
+  assert.equal(element('source').value, 'drive', 'late Unlock changed the selected source');
+  assert.equal(element('error').textContent, 'Operation unavailable');
+  protectionFailure = 503; await element('lock').click();
+  assert.equal(element('error').textContent, 'Server unavailable');
+  await element('lock').click();
+  assert.ok(requests.every(request => !/protection|vault|events/.test(request.route) || (request.method === 'POST' && ['/protection/lock', '/protection/unlock'].includes(request.route))));
   assert.ok(!requests.some(request => request.route === '/datasets/activity'));
+  assert.ok(requests.every(request => !request.query.toString().includes(recoveryCode)));
+  assert.ok(saved.every(entry => !JSON.stringify(entry).includes(recoveryCode)), 'recovery code was saved');
   const idle = requests.length; await new Promise(resolve => setTimeout(resolve, 100)); assert.equal(requests.length, idle);
   assert.ok(!element('error').textContent.match(/protect|unlock|vault|locked/i));
-  console.log('PHP client: single Pi/VPS/Drive source and destination selection, separate managed Trash, nested-folder preservation, icon/thumbnail/fallback opening, playback across lock states without activity calls, and existing file-operation checks passed.');
+  element('unlock').click(); element('unlock-key').value = recoveryCode;
+  window.dispatchEvent(new Event('pagehide'));
+  assert.equal(element('unlock-key').value, ''); assert.equal(element('unlock-dialog').open, false);
+  console.log('PHP client: Lock/Unlock dialog, clearing, routing, errors, concurrent operations, ordinary playback and existing file-operation checks passed.');
 } finally {
   window.dispatchEvent(new Event('pagehide'));
   server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
