@@ -1,5 +1,23 @@
 # Permanent independent VPS and Pi servers
 
+## Server key storage prevention — January 1, 2027
+
+Source `b807044` (key-storage fix `d1b571d`) is deployed on both servers.
+Pi keeps app/tag0.1.8 and now runs the VM-prepared manifest
+`sha256:32148635b2cc3b4b4407c3ef44acf63043820ff9ddd481ac11f5cca1b8e593fb`.
+Initialization receives no master key and stores only public gocryptfs metadata;
+legacy wrapped keys are removed before mounting. All five existing configs read
+back without `EncryptedKey`. Pi private configuration/tool hashes and its
+512MiB/no-swap/oneCPU/128PID policy are preserved. Supervisor is healthy/supported.
+No recovery code or native app build was needed. Full verification and cleanup
+are in RELEASING.md.
+
+For a requested same-version image repull, the installed CLI supports
+`ha apps rebuild local_filebeans --force --no-progress --raw-json`.
+FileBeans is image-based (`build:false`), so this reinstalls the externally
+prepared image; a plain rebuild is rejected. Do not compile on Pi. Check app
+state/jobs/logs before repeating an operation whose response is unknown.
+
 ## Idle workers — December 7, 2026
 
 Source `200b211` is deployed on both servers; Pi app/tag remains 0.1.8 with

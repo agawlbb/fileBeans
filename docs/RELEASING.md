@@ -1,3 +1,79 @@
+## Server key storage prevention deployed — January 1, 2027
+
+Finished and verified at the owner's explicit deployment request. API/broker
+source `b8070440f7e32565dfd19a79e09621b46a6f80b0` (key-storage correction
+`d1b571d`) is live on VPS and Pi. Initialization writes only public gocryptfs
+metadata and never receives the master key; legacy wrapped keys are removed
+before mounting. All five previously cleaned configs still lack `EncryptedKey`.
+No production recovery code was requested, supplied, extracted or written by
+the deployment. Clipboard behavior and the native app are unchanged.
+
+Both images were built on VM-laptop from the existing public runtime filesystems
+with only API/broker binaries replaced. Encryption/rclone tools and the VPS
+supervisor have the same hashes as before. No package update, production schema
+migration, remote compilation or mobile app build ran.
+
+VPS image `filebeans-api:b807044-memory-keys`:
+
+- Manifest: `sha256:ae31d6c26f2a890299280d4e879553c65381c6bee4cee8dd03e89818b3c86a4d`.
+- Config: `sha256:40bc6f43bc4766cf148d8a75a3d026e6568160deb37d6c21c913f52e871f4ad7`.
+- Received image-stream SHA-256: `ba87a4033f9e348201539acd83c69f27dd98189063ed8b9cff26e1b9ee23a470`.
+- Running API: `2ae356be67e66f174d526801e273e3aacc6c01f1404f6097d03f70b58192b770`.
+- Running broker: `01f2d6289dbe17a92f2647dd713b3bc5079f281471cc791d21feb8f482949bf4`.
+
+Only FileBeans was recreated through its four existing Compose files with
+`--no-build --pull never --no-deps`. Started at
+2027-01-01T11:33:00.767540865Z, with zero restarts/OOM. Full HostConfig, mounts,
+environment/entrypoint/command/user fingerprints and private JSON configuration
+hashes match preflight. All 15 other pre-existing running/stopped container
+identities/images/start times/restart counts match. Kernel limits remain 2 GiB,
+zero swap and 128 PIDs; other resource settings are preserved. The existing
+companion-source-revision file records the full deployed source commit.
+
+Pi remains app/tag 0.1.8, now repulled from manifest
+`sha256:32148635b2cc3b4b4407c3ef44acf63043820ff9ddd481ac11f5cca1b8e593fb`,
+config `sha256:667fce1bb3751a368ab2ecc797597924e872828a889269533da7f14064c037cd`.
+Prepared archive SHA-256:
+`acb146eae69279bfd662484c4d9fa05c653437e6aea60c8cf4fd0557242cc698`.
+Packaged ARM64 API/broker SHA-256:
+`1e4b3fbcf38516ac6433355ddb6195ff5ecae1b8192ecc9abff963cee6781ec0` /
+`83193a50f7dcc42a6d06583d12c50a1341c8186e469f6efb5726ab8c3de80f3d`.
+Both public manifest URLs returned the prepared digest before repull. Plain
+rebuild was rejected for this image-based app; the installed Supervisor's
+documented `ha apps rebuild local_filebeans --force --no-progress --raw-json`
+reinstalled the prebuilt image successfully. App state is started, maintenance
+is off, no FileBeans lifecycle job remains, and Supervisor is healthy/supported.
+Both Pi private configuration hashes are unchanged. Startup confirms its existing
+512 MiB/no-swap/one-CPU/128-process controls. The pinned Caddy digest route was
+validated and reloaded without restarting Caddy. Current registry has two blobs,
+79,449,318 bytes, within its 128 MiB packaging ceiling.
+
+The exact VPS image passes focused vault/protection checks and real FUSE tests
+for key-free initialization, actual legacy wrapped-key removal with independent
+synthetic recovery, folder lifecycle and inactivity locking. These ran without
+network access under 2 GiB/no-swap/two-CPU/128-PID limits with bounded disk scratch.
+Both deployed servers pass authenticated capabilities, configured source/root
+listing and protection/status reads; anonymous public capabilities return401.
+VPS later reported unlocked and Pi locked; deployment sent no Lock/Unlock command.
+Visible job history differs with protection state, so equal history counts are
+not claimed. Pending originals remain zero on both servers. The same two VPS
+archive attention records remain (changes/work/problems each2); Pi counts are0.
+No production file mutation or unlock-dependent acceptance test was performed.
+
+Cleanup is verified: the temporary archive drain, VPS transfer checksum receipt,
+`.contained-vaults.key-next`, `.companion-revision.key-next`, Caddy
+`.filebrowser.key-next`, and registry stage
+`/opt/vps/caddy/conf/.key-registry-b807044` are absent. The old unreferenced VPS
+`dd4a371-immediate-lock` image, old Pi manifest and eight unreferenced registry
+blobs were removed. VM `.build/key-deploy`, `.build/key-builder`, both matching
+dot-prefixed8GiB `.ext4` backings, loop mounts, exports/contexts/test binaries,
+compiler caches, control files and local task images/containers are absent.
+The shared builder's original cache is restored and the worker is stopped.
+Only current operational images/registry data remain; scheduled backups and
+the authorized SSH pairing are unchanged. VM111GiB/VPS31GiB free; VM about7.3GiB
+available memory. No disposable artifact, deployment or mobile app build remains
+pending for this correction.
+
 ## Pi SSH pairing and recovery-file search — December 31, 2026
 
 At the owner's explicit request, added the VM's existing public SSH identity
@@ -30,8 +106,8 @@ started at version 0.1.8. No FileBeans restart, unlock, app build or server roll
 was performed. Commands traveled over SSH stdin; no scanner, key copy, report or
 temporary data was staged on Pi/VM. The authorized SSH pairing and pinned trust
 state remain for continued administration. Pi has about 754 GiB available. The
-server prevention source from `d1b571d` still requires a separately requested
-VPS/Pi deployment; no mobile app build is needed.
+server prevention source from `d1b571d` was subsequently deployed on January1;
+see the deployment record above. No mobile app build is needed.
 
 ## Server key storage correction — December 31, 2026
 
@@ -83,8 +159,8 @@ Task test container, `.build/key-storage-check`, its
 `.build/.key-storage-check.ext4` backing, compiler/test caches and binaries were
 removed. Live metadata containers and `.keyless-config-*` temporaries are absent.
 VM has 111 GiB free disk/about 9 GiB available memory. No disposable artifact is
-retained. Remaining: explicitly requested VPS/Pi server rollout to prevent future
-key-bearing configs. The Pi SSH/search follow-up above supersedes the earlier
+retained. The subsequently requested VPS/Pi server rollout is finished and
+verified in the January1 record above. The Pi SSH/search follow-up supersedes the earlier
 Terminal access obstacle and records that no current plaintext file was found.
 No mobile app build is needed. The owner
 approved the shared status-register update; it was committed and pushed in
